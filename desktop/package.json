@@ -1,6 +1,6 @@
 {
   "name": "duck-debug-desktop",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "Project-aware desktop debug companion",
   "main": "main.js",

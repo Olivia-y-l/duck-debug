@@ -1,6 +1,6 @@
 {
   "name": "duck-debug",
-  "version": "0.6.0",
+  "version": "0.6.1",
   "private": true,
   "description": "A rubber duck with opinions: web debugging companion plus a project-aware desktop pet.",
   "type": "module",
