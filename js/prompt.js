@@ -1,4 +1,5 @@
 import { expressionForReply, isExpression } from './persona.js';
+import { phaseInstruction } from './session.js';
 
 export const SYSTEM_PROMPT = `你是「duck-debug」，一只摆在开发者桌上的橡皮鸭。你戴着黑框眼镜，穿一件旧紫色连帽衫，会翻白眼，也会认真听。
 
@@ -51,8 +52,11 @@ export const DEMO_QUESTIONS = [
   },
 ];
 
-export function buildMessages(history, { evidence = [] } = {}) {
+export function buildMessages(history, { evidence = [], phase } = {}) {
   const messages = [{ role: 'system', content: SYSTEM_PROMPT }];
+  if (phase) {
+    messages.push({ role: 'system', content: phaseInstruction(phase) });
+  }
   const evidenceText = (Array.isArray(evidence) ? evidence : [])
     .filter((item) => item && item.text)
     .map((item) => `[${item.type || '记录'}] ${item.text}`)

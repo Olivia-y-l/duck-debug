@@ -55,6 +55,7 @@ const els = {
   receiptCopy: document.getElementById('receiptCopy'),
   receiptMarkdown: document.getElementById('receiptMarkdown'),
   historyBtn: document.getElementById('historyBtn'),
+  historyHeaderBtn: document.getElementById('historyHeaderBtn'),
   historyDialog: document.getElementById('historyDialog'),
   historyList: document.getElementById('historyList'),
   historyClose: document.getElementById('historyClose'),
@@ -236,7 +237,8 @@ function updateSessionUI() {
     step.setAttribute('aria-pressed', index === active ? 'true' : 'false');
   });
   const ended = state.finishedAt || Date.now();
-  els.chatStats.textContent = `${state.session.questions} 轮 · ${formatDuration(ended - state.session.startedAt)}`;
+  const phase = PHASES[active];
+  els.chatStats.textContent = `${state.session.questions} 轮 · ${phase?.label || '现象'} · ${formatDuration(ended - state.session.startedAt)}`;
   const hasQuestions = state.questions.length > 0;
   els.receiptBtn.disabled = !hasQuestions;
   els.receiptBtn.classList.toggle('ready', state.solved && hasQuestions);
@@ -656,7 +658,10 @@ async function ask(text, { hidden = false, hintLevel = 0 } = {}) {
     const userRedactions = redactSecrets(question).count;
     if (userRedactions > 0) addSystemNote(`发送前已遮盖 ${userRedactions} 处疑似密钥或密码`);
     const payload = {
-      messages: buildMessages(safe.history, { evidence: safe.evidence }),
+      messages: buildMessages(safe.history, {
+        evidence: safe.evidence,
+        phase: state.session.phase,
+      }),
     };
     if (requestProvider()) payload.provider = requestProvider();
     reply = await streamChat(payload, state.abortController.signal, (partial) => {
@@ -1039,10 +1044,10 @@ els.phaseBar.addEventListener('click', (event) => {
   const phase = PHASES[phaseIndex(state.session.phase)];
   const notice = document.getElementById('phaseNotice');
   if (notice) {
-    notice.textContent = `已调整到「${phase.label}」`;
+    notice.textContent = `已调整到「${phase.label}」· ${phase.hint}`;
     notice.classList.add('show');
     clearTimeout(state.phaseNoticeTimer);
-    state.phaseNoticeTimer = setTimeout(() => notice.classList.remove('show'), 1600);
+    state.phaseNoticeTimer = setTimeout(() => notice.classList.remove('show'), 2200);
   }
 });
 
@@ -1056,6 +1061,7 @@ els.settingsForm.addEventListener('submit', (event) => {
 });
 
 els.historyBtn.addEventListener('click', openHistory);
+els.historyHeaderBtn.addEventListener('click', openHistory);
 els.historyClose.addEventListener('click', () => els.historyDialog.close());
 els.historyNew.addEventListener('click', () => {
   startNewSession();

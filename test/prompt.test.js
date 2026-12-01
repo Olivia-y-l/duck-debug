@@ -47,6 +47,14 @@ test('buildMessages injects recorded evidence as context', () => {
   assert.equal(messages[2].content, '看看这个');
 });
 
+test('buildMessages injects the current phase instruction', () => {
+  const messages = buildMessages([{ role: 'user', content: '试试' }], { phase: 'experiment' });
+  assert.equal(messages.length, 3);
+  assert.match(messages[1].content, /当前调试阶段：实验/);
+  assert.match(messages[1].content, /等待结果/);
+  assert.equal(messages[2].content, '试试');
+});
+
 test('demo questions are single questions with a valid expression', () => {
   assert.equal(DEMO_QUESTIONS.length, 9);
   for (const question of DEMO_QUESTIONS) {

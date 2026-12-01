@@ -77,7 +77,15 @@ Environment variables still work and are useful for scripts or Docker. A key con
 | 实验 · experiment | run one check and report back | “试了 / 日志 / 输出 / 还是不行” |
 | 结论 · conclusion | say the cause in one sentence | “找到了 / fixed / works” |
 
-The phase bar is heuristic, not a cage. It advances automatically, but you can click any phase to correct it manually. It exists to make progress visible and to keep the “one question at a time” rhythm from feeling like a dead end.
+The phase bar is heuristic, not a cage. It advances automatically, but you can click any phase to correct it manually. The current phase is also injected into the system prompt: in **实验** the duck asks for a concrete check and waits for the result; in **结论** it asks you to summarize the cause instead of inventing one.
+
+## Where things are
+
+- **History:** the `历史` button in the top bar, or in the chat header. Opens locally saved sessions (up to 30).
+- **Evidence:** the `证据` button under the messages. Paste logs, command output or observations.
+- **Hints:** the `提示 n/3` button next to evidence.
+- **Model:** the `接入模型` button in the top bar, or the demo-mode chip.
+- **Receipt:** the yellow `结案卡` button in the chat header once a session has replies.
 
 ## Evidence and root cause
 
@@ -140,7 +148,7 @@ npm test        # node --test, no dev dependencies
 npm start
 ```
 
-50 tests cover prompt invariants, character mapping, all eight SVG expressions in both crops, provider resolution and URL safety, phase transitions, receipt escaping/Markdown/layout rules, localStorage sessions, redaction, hint levels, and message assembly.
+52 tests cover prompt invariants, character mapping, all eight SVG expressions in both crops, provider resolution and URL safety, phase transitions and phase instructions, receipt escaping/Markdown/layout rules, localStorage sessions, redaction, hint levels, and message assembly.
 
 ## Design notes
 

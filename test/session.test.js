@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PHASES, createSession, nextPhase, phaseIndex, formatDuration } from '../js/session.js';
+import { PHASES, PHASE_INSTRUCTIONS, createSession, nextPhase, phaseIndex, phaseInstruction, formatDuration } from '../js/session.js';
 
 test('session starts at the symptom phase', () => {
   const session = createSession(1700000000000);
@@ -36,4 +36,12 @@ test('phase helpers are stable', () => {
   assert.equal(formatDuration(0), '0:00');
   assert.equal(formatDuration(65_000), '1:05');
   assert.equal(formatDuration(3_600_000), '60:00');
+});
+
+test('every phase has a model instruction', () => {
+  for (const phase of PHASES) {
+    assert.ok(PHASE_INSTRUCTIONS[phase.id].includes(phase.label));
+    assert.equal(phaseInstruction(phase.id), PHASE_INSTRUCTIONS[phase.id]);
+  }
+  assert.equal(phaseInstruction('nope'), PHASE_INSTRUCTIONS.symptom);
 });
