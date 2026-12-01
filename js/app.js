@@ -89,6 +89,7 @@ const state = {
   settingsTab: 'deepseek',
   receiptData: null,
   receiptSvg: '',
+  phaseNoticeTimer: null,
 };
 
 function avatarSvg(expression) {
@@ -188,10 +189,11 @@ function buildMoodRow() {
 }
 
 function buildPhaseBar() {
-  els.phaseBar.innerHTML = PHASES.map(
+  const steps = PHASES.map(
     (phase, index) =>
-      `<span class="phase-step" data-phase="${phase.id}" title="${phase.hint}"><i>${index + 1}</i>${phase.label}</span>`,
+      `<button class="phase-step" type="button" data-phase="${phase.id}" title="${phase.hint} · 点击手动调整"><i>${index + 1}</i>${phase.label}</button>`,
   ).join('');
+  els.phaseBar.innerHTML = `<span class="phase-caption" title="鸭子会根据对话自动推进，也可以点任意阶段手动校正">调试进度</span><div class="phase-steps">${steps}</div><span class="phase-notice" id="phaseNotice" role="status"></span>`;
 }
 
 function updateSessionUI() {
@@ -199,6 +201,7 @@ function updateSessionUI() {
   els.phaseBar.querySelectorAll('.phase-step').forEach((step, index) => {
     step.classList.toggle('active', index === active);
     step.classList.toggle('done', index < active);
+    step.setAttribute('aria-pressed', index === active ? 'true' : 'false');
   });
   const ended = state.finishedAt || Date.now();
   els.chatStats.textContent = `${state.session.questions} 轮 · ${formatDuration(ended - state.session.startedAt)}`;
@@ -660,9 +663,23 @@ els.stage.addEventListener('keydown', (event) => {
 });
 els.shuffle.addEventListener('click', shuffle);
 
+els.phaseBar.addEventListener('click', (event) => {
+  const step = event.target.closest('.phase-step');
+  if (!step || step.dataset.phase === state.session.phase) return;
+  state.session.phase = step.dataset.phase;
+  updateSessionUI();
+  const phase = PHASES[phaseIndex(state.session.phase)];
+  const notice = document.getElementById('phaseNotice');
+  if (notice) {
+    notice.textContent = `已调整到「${phase.label}」`;
+    notice.classList.add('show');
+    clearTimeout(state.phaseNoticeTimer);
+    state.phaseNoticeTimer = setTimeout(() => notice.classList.remove('show'), 1600);
+  }
+});
+
 els.settingsBtn.addEventListener('click', openSettings);
-els.status.addEventListener('click', openSettings);
-els.settingsClose.addEventListener('click', () => els.settingsDialog.close());
+els.status.addEventListener('click', openSettings);els.settingsClose.addEventListener('click', () => els.settingsDialog.close());
 els.settingsTest.addEventListener('click', testSettings);
 els.settingsForm.addEventListener('submit', (event) => {
   event.preventDefault();

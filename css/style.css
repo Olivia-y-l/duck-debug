@@ -645,12 +645,31 @@ h1 {
 }
 
 .phase-bar {
+  position: relative;
   display: flex;
-  align-items: stretch;
-  gap: 2px;
+  align-items: center;
+  gap: 10px;
   padding: 7px 14px 0;
   background: #fffaf0;
   border-bottom: 1px solid var(--line-soft);
+}
+
+.phase-caption {
+  flex: none;
+  color: #a69c8b;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  white-space: nowrap;
+  cursor: help;
+}
+
+.phase-steps {
+  display: flex;
+  flex: 1;
+  gap: 2px;
+  min-width: 0;
 }
 
 .phase-step {
@@ -660,10 +679,25 @@ h1 {
   justify-content: center;
   gap: 5px;
   padding: 0 2px 7px;
+  border: 0;
   border-bottom: 2px solid transparent;
+  border-radius: 6px 6px 0 0;
+  background: none;
   color: #a69c8b;
+  font: inherit;
   font-size: 10.5px;
   white-space: nowrap;
+  cursor: pointer;
+}
+
+.phase-step:hover {
+  background: rgba(236, 231, 255, 0.65);
+  color: var(--ink);
+}
+
+.phase-step:focus-visible {
+  outline: 2px solid var(--purple);
+  outline-offset: 1px;
 }
 
 .phase-step i {
@@ -698,6 +732,27 @@ h1 {
 .phase-step.active i {
   background: var(--purple);
   color: #fff;
+}
+
+.phase-notice {
+  position: absolute;
+  z-index: 4;
+  right: 14px;
+  top: calc(100% + 6px);
+  padding: 4px 9px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--panel);
+  font-size: 10px;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateY(-3px);
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.phase-notice.show {
+  opacity: 1;
+  transform: none;
 }
 
 .messages {
@@ -1597,6 +1652,10 @@ h1 {
   .phase-step {
     font-size: 9.5px;
     gap: 4px;
+  }
+
+  .phase-caption {
+    display: none;
   }
 
   .phase-step i {

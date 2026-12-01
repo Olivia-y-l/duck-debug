@@ -70,7 +70,7 @@ Environment variables still work and are useful for scripts or Docker. A key con
 | 实验 · experiment | run one check and report back | “试了 / 日志 / 输出 / 还是不行” |
 | 结论 · conclusion | say the cause in one sentence | “找到了 / fixed / works” |
 
-The phase bar is heuristic, not a cage. It exists to make progress visible and to keep the “one question at a time” rhythm from feeling like a dead end.
+The phase bar is heuristic, not a cage. It advances automatically, but you can click any phase to correct it manually. It exists to make progress visible and to keep the “one question at a time” rhythm from feeling like a dead end.
 
 ## Quick start
 
