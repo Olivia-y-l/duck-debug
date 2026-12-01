@@ -1,12 +1,18 @@
 # 🦆 duck-debug
 
-**A rubber duck with opinions.**
+**A rubber duck with opinions — and a paper trail.**
 
-Most AI coding tools answer before you finish thinking. This one is a desk duck with black glasses, a three-feather tuft, orange feet, and a talent for squinting at your assumptions. You explain the bug out loud; it asks one short question and waits.
-
-It won't write the fix. That's the point.
+Most AI coding tools answer before you finish thinking. This one is a desk duck with black glasses, a three-feather tuft, orange feet, and a talent for squinting at your assumptions. It runs a four-phase debugging session, asks one short question at a time, and at the end hands you a shareable **debug receipt**.
 
 ![duck-debug: the duck and a real debugging session](docs/screenshot.png)
+
+## What makes it more than a chat box
+
+- **Bring your own model, in the UI.** Click “接入模型”, pick DeepSeek / OpenAI / Ollama / a custom OpenAI-compatible endpoint, paste a key, test the connection. No `.env` editing required. The key stays in the current tab (sessionStorage) or in memory.
+- **A session with a shape.** Every conversation moves through 现象 → 假设 → 实验 → 结论 (symptom → hypothesis → experiment → conclusion). The duck answers with questions, not fixes.
+- **Something to take away.** When you close the loop, generate a **Debug Receipt**: the bug, the questions the duck asked, the root cause, the time, and the duck's mood trail. Download it as PNG or copy it as text.
+
+<img src="docs/receipt.png" width="720" alt="A generated debug receipt" />
 
 ## The duck
 
@@ -29,13 +35,42 @@ The face changes with the conversation. You can also click the duck, or use the 
 
 There is a full expression sheet at [`/expressions.html`](expressions.html).
 
-## Why it feels different
+## Model connection
 
-- **The product is the pause, not the answer.** One question per turn. No five-bullet diagnosis, no code dump.
-- **Personality with boundaries.** Deadpan, a little sarcastic, never cruel. The system prompt asks for a senior engineer sitting next to you, not a mascot performing enthusiasm.
-- **Local-first.** Static page plus one Node proxy. No account, database or telemetry. Messages go only to the API endpoint you configure.
-- **Works without a key.** No API key? The duck runs a nine-question demo script so you can feel the rhythm before paying anyone.
-- **The entire character is vector code.** No image assets, no external fonts, no generated PNGs in the app. Every expression is a handful of SVG paths in `js/mascot.js`.
+Open the page, click **接入模型** (or the demo-mode chip), and fill in:
+
+| Provider | Base URL | Model | Key |
+| --- | --- | --- | --- |
+| DeepSeek | `https://api.deepseek.com` | `deepseek-chat` | required |
+| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` | required |
+| Ollama | `http://127.0.0.1:11434/v1` | `qwen2.5-coder:7b` | usually empty |
+| Custom | any OpenAI-compatible base | any model | as needed |
+
+![Model connection dialog](docs/settings.png)
+
+“测试连接” sends one tiny request through the local proxy and reports the model and latency. Keys are never written to disk by the server; if you tick the remember box they live in this tab's `sessionStorage` and disappear when the tab closes. The server binds to `127.0.0.1` only.
+
+Environment variables still work and are useful for scripts or Docker. A key configured in the UI overrides the environment for that tab.
+
+| Variable | Default | Meaning |
+| --- | --- | --- |
+| `DEEPSEEK_API_KEY` | – | used when present, with `https://api.deepseek.com` |
+| `OPENAI_API_KEY` | – | fallback key, with `https://api.openai.com/v1` |
+| `DUCK_BASE_URL` | auto | override the API base URL |
+| `DUCK_API_KEY` | auto | override the key |
+| `DUCK_MODEL` | `deepseek-chat` / `gpt-4o-mini` | override the model |
+| `PORT` | `4174` | local port |
+
+## The four phases
+
+| Phase | What it means | What moves it forward |
+| --- | --- | --- |
+| 现象 · symptom | describe what is actually happening | your first message |
+| 假设 · hypothesis | narrow down where the lie lives | the duck asks a question |
+| 实验 · experiment | run one check and report back | “试了 / 日志 / 输出 / 还是不行” |
+| 结论 · conclusion | say the cause in one sentence | “找到了 / fixed / works” |
+
+The phase bar is heuristic, not a cage. It exists to make progress visible and to keep the “one question at a time” rhythm from feeling like a dead end.
 
 ## Quick start
 
@@ -48,45 +83,7 @@ npm start
 
 There is nothing to `npm install` — the project has no dependencies.
 
-### Connect a model
-
-The server speaks the OpenAI-compatible `POST /chat/completions` protocol.
-
-DeepSeek:
-
-```bash
-# macOS / Linux
-DEEPSEEK_API_KEY=sk-... npm start
-
-# Windows PowerShell
-$env:DEEPSEEK_API_KEY="sk-..."; npm start
-```
-
-OpenAI:
-
-```bash
-OPENAI_API_KEY=sk-... npm start
-```
-
-Any other compatible gateway (Ollama, vLLM, OpenRouter, a company proxy):
-
-```bash
-DUCK_BASE_URL=http://127.0.0.1:11434/v1 \
-DUCK_API_KEY=ollama \
-DUCK_MODEL=qwen2.5-coder:7b \
-npm start
-```
-
-| Variable | Default | Meaning |
-| --- | --- | --- |
-| `DEEPSEEK_API_KEY` | – | used when present, with `https://api.deepseek.com` |
-| `OPENAI_API_KEY` | – | fallback key, with `https://api.openai.com/v1` |
-| `DUCK_BASE_URL` | auto | override the API base URL |
-| `DUCK_API_KEY` | auto | override the key |
-| `DUCK_MODEL` | `deepseek-chat` / `gpt-4o-mini` | override the model |
-| `PORT` | `4174` | local port |
-
-The key is read from the environment on every request and never written to disk or sent to the browser.
+No key and no Ollama? The duck still works: it cycles through nine canned debugging questions, each with its own expression, so you can evaluate the interaction before connecting anything.
 
 ## How it works
 
@@ -96,17 +93,21 @@ browser ──POST /api/chat──▶ server.js ──▶ your OpenAI-compatible
    └──── { content } ◀──────────┘
 ```
 
-- `js/persona.js` — the character bible: eight expressions, labels, lines, hints, and the text-to-mood rules.
+- `js/persona.js` — character bible: eight expressions, labels, lines, and text-to-mood rules.
 - `js/mascot.js` — inline SVG for the full-body scene and the chat avatar. Same character, two crops.
-- `js/prompt.js` — the Socratic system prompt and the nine demo questions, each tagged with a face.
-- `js/app.js` — chat UI, mood switching, typing state, demo fallback, idle “摸鱼” timer.
-- `server.js` — static file server plus the API proxy; the key stays server-side.
+- `js/session.js` — the four-phase state machine and duration formatting.
+- `js/receipt.js` — the 900×1200 SVG receipt (escaped text, wrapped lines, mood trail).
+- `js/png.js` — SVG → PNG via canvas, no image libraries.
+- `js/prompt.js` — the Socratic system prompt and nine demo questions.
+- `js/app.js` — chat UI, model settings, mood switching, phase tracking, receipt generation.
+- `lib/provider.js` — provider resolution and URL validation, used by the server.
+- `server.js` — static files, API proxy, connection test; binds to localhost.
 
-The system prompt asks the duck to probe reproducibility, expected vs. actual behavior, recent changes, the full error, the minimal reproduction, and the line you only *think* is fine. It explicitly forbids fix dumps and question lists.
+The system prompt asks the duck to probe reproducibility, expected vs. actual behavior, recent changes, the full error, the minimal reproduction, and the line you only *think* is fine. It forbids fix dumps and question lists.
 
 ## Demo mode
 
-No key? The duck still works. Replies cycle through nine debugging questions (each with its own expression), and the header says “演示模式 · 没配 Key”. The same mode powers the screenshots and makes the idea explainable in ten seconds.
+No key? The header says “演示模式 · 点这里接入模型”. Clicking it opens the same connection dialog. Demo replies follow a fixed script, but expressions, phases, and the receipt still work end-to-end — useful for screenshots and for showing the idea in ten seconds.
 
 ## Development
 
@@ -115,23 +116,15 @@ npm test        # node --test, no dev dependencies
 npm start
 ```
 
-17 tests cover the prompt invariants, the character mapping, all eight SVG expressions in both crops, and message assembly.
-
-To take screenshots on Windows:
-
-```bash
-msedge --headless=new --disable-gpu --hide-scrollbars \
-  --force-device-scale-factor=1 --window-size=1440,1200 \
-  --virtual-time-budget=5000 --screenshot=docs/screenshot.png \
-  http://127.0.0.1:4174
-```
+36 tests cover prompt invariants, character mapping, all eight SVG expressions in both crops, provider resolution, phase transitions, receipt escaping/layout rules, and message assembly.
 
 ## Design notes
 
 - Warm paper, lavender blobs, sticker shadows: closer to an indie zine than an AI dashboard.
 - The duck's eyebrows do most of the acting. The glasses lens has a small crack — a character detail, not a rendering bug.
-- `prefers-reduced-motion` turns off the bob, the bubble pop and the prop float.
-- Mobile stacks the duck above the chat, wraps all eight mood chips, and keeps the composer reachable.
+- Everything is vector and inline; no image assets or external fonts in the app.
+- `prefers-reduced-motion` turns off the bob, bubble pop and prop float.
+- Mobile stacks the duck above the chat, wraps all eight moods in a 4×2 grid, and keeps the composer reachable.
 
 ## License
 

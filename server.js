@@ -2,6 +2,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { dirname, extname, isAbsolute, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { resolveProvider } from './lib/provider.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 4174);
@@ -15,22 +16,6 @@ const TYPES = {
   '.json': 'application/json; charset=utf-8',
   '.ico': 'image/x-icon',
 };
-
-function provider() {
-  const base = (
-    process.env.DUCK_BASE_URL ||
-    (process.env.DEEPSEEK_API_KEY ? 'https://api.deepseek.com' : 'https://api.openai.com/v1')
-  ).replace(/\/+$/, '');
-  const isDeepSeek = base.includes('deepseek');
-  const key =
-    process.env.DUCK_API_KEY ||
-    (isDeepSeek ? process.env.DEEPSEEK_API_KEY : process.env.OPENAI_API_KEY) ||
-    process.env.OPENAI_API_KEY ||
-    '';
-  const model =
-    process.env.DUCK_MODEL || (isDeepSeek ? 'deepseek-chat' : 'gpt-4o-mini');
-  return { base, key, model };
-}
 
 function sendJson(res, status, data) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8' });
@@ -48,13 +33,41 @@ async function readBody(req, limit = 1024 * 1024) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-async function handleChat(req, res) {
-  const { key, base, model } = provider();
-  if (!key) {
-    sendJson(res, 503, { error: 'no_api_key', demo: true });
-    return;
+function envProvider() {
+  return resolveProvider(process.env);
+}
+
+async function callChat({ base, key, model }, messages, { maxTokens = 400, temperature = 0.5 } = {}) {
+  const headers = { 'content-type': 'application/json' };
+  if (key) headers.authorization = `Bearer ${key}`;
+
+  const response = await fetch(`${base}/chat/completions`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({ model, messages, temperature, max_tokens: maxTokens }),
+    signal: AbortSignal.timeout(120_000),
+  });
+
+  const text = await response.text();
+  if (!response.ok) {
+    const error = new Error('llm_failed');
+    error.status = response.status;
+    error.detail = text.slice(0, 300);
+    throw error;
   }
 
+  let data;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    throw new Error('llm_invalid_json');
+  }
+  const content = data?.choices?.[0]?.message?.content?.trim();
+  if (!content) throw new Error('empty_response');
+  return content;
+}
+
+async function handleChat(req, res) {
   let payload;
   try {
     payload = JSON.parse(await readBody(req));
@@ -63,33 +76,67 @@ async function handleChat(req, res) {
     return;
   }
 
+  const provider = resolveProvider(process.env, payload.provider);
+  if (provider.error) {
+    sendJson(res, 400, { error: provider.error });
+    return;
+  }
+  if (!provider.key && provider.source === 'env') {
+    sendJson(res, 503, { error: 'no_api_key', demo: true });
+    return;
+  }
+
   const messages = Array.isArray(payload.messages) ? payload.messages : [];
   try {
-    const response = await fetch(`${base}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'content-type': 'application/json',
-        authorization: `Bearer ${key}`,
-      },
-      body: JSON.stringify({ model, messages, temperature: 0.5, max_tokens: 400 }),
-      signal: AbortSignal.timeout(120_000),
-    });
-
-    if (!response.ok) {
-      const body = await response.text().catch(() => '');
-      sendJson(res, 502, { error: 'llm_failed', status: response.status, detail: body.slice(0, 300) });
-      return;
-    }
-
-    const data = await response.json();
-    const content = data?.choices?.[0]?.message?.content?.trim();
-    if (!content) {
-      sendJson(res, 502, { error: 'empty_response' });
-      return;
-    }
-    sendJson(res, 200, { content, model });
+    const content = await callChat(provider, messages);
+    sendJson(res, 200, { content, model: provider.model });
   } catch (error) {
-    sendJson(res, 502, { error: 'llm_error', detail: String(error.message || error) });
+    sendJson(res, 502, {
+      error: error.message,
+      status: error.status,
+      detail: error.detail,
+    });
+  }
+}
+
+async function handleTest(req, res) {
+  let payload;
+  try {
+    payload = JSON.parse(await readBody(req));
+  } catch {
+    sendJson(res, 400, { error: 'invalid_json' });
+    return;
+  }
+
+  const provider = resolveProvider(process.env, payload.provider);
+  if (provider.error) {
+    sendJson(res, 400, { error: provider.error });
+    return;
+  }
+  if (!provider.key && provider.source === 'env') {
+    sendJson(res, 503, { error: 'no_api_key', demo: true });
+    return;
+  }
+
+  const started = Date.now();
+  try {
+    await callChat(
+      provider,
+      [{ role: 'user', content: '只回复 OK，不要解释。' }],
+      { maxTokens: 8, temperature: 0 },
+    );
+    sendJson(res, 200, {
+      ok: true,
+      model: provider.model,
+      base: provider.base,
+      latencyMs: Date.now() - started,
+    });
+  } catch (error) {
+    sendJson(res, 502, {
+      error: error.message,
+      status: error.status,
+      detail: error.detail,
+    });
   }
 }
 
@@ -97,13 +144,18 @@ const server = createServer(async (req, res) => {
   const url = new URL(req.url, `http://localhost:${port}`);
 
   if (url.pathname === '/api/health') {
-    const { key, model, base } = provider();
+    const { key, model, base } = envProvider();
     sendJson(res, 200, { ready: Boolean(key), model, base, demo: !key });
     return;
   }
 
   if (url.pathname === '/api/chat' && req.method === 'POST') {
     await handleChat(req, res);
+    return;
+  }
+
+  if (url.pathname === '/api/test' && req.method === 'POST') {
+    await handleTest(req, res);
     return;
   }
 
@@ -131,8 +183,8 @@ const server = createServer(async (req, res) => {
   }
 });
 
-server.listen(port, () => {
-  const { ready, model } = provider();
+server.listen(port, '127.0.0.1', () => {
+  const { ready, model } = envProvider();
   console.log(`duck-debug: http://127.0.0.1:${port}`);
-  console.log(ready ? `model: ${model}` : 'no API key — demo mode');
+  console.log(ready ? `model: ${model}` : 'no API key — demo mode (or configure in the UI)');
 });

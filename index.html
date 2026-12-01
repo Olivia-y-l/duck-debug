@@ -6,7 +6,7 @@
     <title>duck-debug · 一只会翻白眼的调试鸭</title>
     <meta
       name="description"
-      content="把 Bug 讲给鸭子听。它不替你写代码，只用一个问题把你逼到答案面前。本地运行，支持任意 OpenAI 兼容接口。"
+      content="把 Bug 讲给鸭子听。它不替你写代码，把你从现象问到根因，最后留一张可以发出去的调试结案卡。本地运行，支持任意 OpenAI 兼容接口。"
     />
     <meta name="theme-color" content="#fbf6ec" />
     <link rel="icon" type="image/svg+xml" href="./icon.svg" />
@@ -25,7 +25,8 @@
       </a>
       <nav class="topnav">
         <a class="toplink" href="./expressions.html">8 种表情</a>
-        <span id="statusChip" class="chip"><i class="dot"></i>连接中…</span>
+        <button class="toplink as-button" id="settingsBtn" type="button">接入模型</button>
+        <button id="statusChip" class="chip chip-button" type="button" title="接入模型"><i class="dot"></i>连接中…</button>
       </nav>
     </header>
 
@@ -66,8 +67,8 @@
         <div class="mood-row" id="moodRow" aria-label="切换鸭子的表情"></div>
 
         <p class="stage-note">
-          它不会替你改代码，但会陪你到想明白为止。
-          <a href="./expressions.html">看看这只鸭的 8 种表情 →</a>
+          它不会替你改代码，但会陪你到想明白，最后给你一张结案卡。
+          <a href="./expressions.html">看看它的 8 种表情 →</a>
         </p>
       </section>
 
@@ -80,8 +81,14 @@
               <small><i class="online"></i><span id="chatStatus">鸭子在线</span></small>
             </div>
           </div>
-          <button id="resetBtn" class="ghost-btn" type="button">重开</button>
+          <div class="chat-actions">
+            <span id="chatStats" class="chat-stats">0 问 · 00:00</span>
+            <button id="receiptBtn" class="ghost-btn receipt-btn" type="button" disabled>结案卡</button>
+            <button id="resetBtn" class="ghost-btn" type="button">重开</button>
+          </div>
         </header>
+
+        <div class="phase-bar" id="phaseBar" aria-label="调试阶段"></div>
 
         <div id="messages" class="messages" aria-live="polite"></div>
 
@@ -135,7 +142,7 @@
             </svg>
           </span>
           <h3>零后端，本地跑</h3>
-          <p>一个 Node 进程，没有账号和数据库。Key 只从环境变量读取。</p>
+          <p>一个 Node 进程，没有账号和数据库。Key 只在本地转发，不写进仓库。</p>
         </article>
       </div>
     </section>
@@ -144,9 +151,73 @@
       <span>本地运行 · 零依赖 · 不存数据库</span>
       <span class="foot-links">
         <a href="./expressions.html">表情包</a>
-        <span>API Key 只从环境变量读取</span>
+        <span>服务只监听 127.0.0.1</span>
       </span>
     </footer>
+
+    <dialog id="settingsDialog" class="modal settings-modal">
+      <form id="settingsForm" class="modal-card">
+        <header class="modal-head">
+          <div>
+            <span class="kicker"><span class="kicker-dot"></span>MODEL CONNECTION</span>
+            <h2>给鸭子接一个脑子</h2>
+          </div>
+          <button id="settingsClose" class="modal-close" type="button" aria-label="关闭">×</button>
+        </header>
+
+        <div class="provider-tabs" id="providerTabs" role="tablist" aria-label="模型服务"></div>
+
+        <label class="field">
+          <span>Base URL</span>
+          <input id="baseUrlInput" type="url" placeholder="https://api.deepseek.com" autocomplete="off" spellcheck="false" />
+        </label>
+
+        <label class="field">
+          <span>模型</span>
+          <input id="modelInput" type="text" placeholder="deepseek-chat" autocomplete="off" spellcheck="false" />
+        </label>
+
+        <label class="field">
+          <span>API Key</span>
+          <input id="apiKeyInput" type="password" placeholder="留空则使用服务端环境变量" autocomplete="off" spellcheck="false" />
+        </label>
+
+        <label class="remember">
+          <input id="rememberKey" type="checkbox" checked />
+          记住到本次标签页（sessionStorage，关闭标签页即清空）
+        </label>
+
+        <p class="settings-note">
+          Key 只会发给你本机的 duck-debug 服务，再由它转发给模型；服务不保存 Key，也不写日志。
+          服务默认只监听 127.0.0.1，别把它暴露到公网。也可以不填，直接用服务端环境变量。
+        </p>
+
+        <p id="settingsStatus" class="settings-status" role="status"></p>
+
+        <footer class="modal-actions">
+          <button id="settingsTest" class="ghost-btn" type="button">测试连接</button>
+          <button id="settingsSave" class="primary-btn" type="submit">保存并使用</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog id="receiptDialog" class="modal receipt-modal">
+      <div class="modal-card receipt-card">
+        <header class="modal-head">
+          <div>
+            <span class="kicker"><span class="kicker-dot"></span>SHAREABLE</span>
+            <h2>调试结案卡</h2>
+          </div>
+          <button id="receiptClose" class="modal-close" type="button" aria-label="关闭">×</button>
+        </header>
+        <div id="receiptPreview" class="receipt-preview"></div>
+        <p class="settings-note">把这张卡发出去，比“我修好了”更有说服力。</p>
+        <footer class="modal-actions">
+          <button id="receiptCopy" class="ghost-btn" type="button">复制文字</button>
+          <button id="receiptDownload" class="primary-btn" type="button">下载 PNG</button>
+        </footer>
+      </div>
+    </dialog>
 
     <script type="module" src="./js/app.js"></script>
   </body>

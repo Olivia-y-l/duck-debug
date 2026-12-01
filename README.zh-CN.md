@@ -1,12 +1,18 @@
 # 🦆 duck-debug
 
-**一只有意见的橡皮鸭。**
+**一只有意见的橡皮鸭，还会给你留一张结案卡。**
 
-大多数 AI 编程工具在你还没想完的时候就给了答案。这只鸭子不。它戴黑框眼镜，头顶三根呆毛，脚是橙色的，擅长用眼神质疑你的假设。你把 Bug 讲给它听，它只问一个短问题，然后等你。
-
-它不替你写修复代码。这正是重点。
+大多数 AI 编程工具在你还没想完的时候就给了答案。这只鸭子不。它戴黑框眼镜，头顶三根呆毛，脚是橙色的，擅长用眼神质疑你的假设。它把一次调试拆成四个阶段，一次只问一个短问题，最后交给你一张可以发出去的 **调试结案卡**。
 
 ![duck-debug：鸭子和一次真实的调试对话](docs/screenshot.png)
+
+## 它不只会在聊天框里回话
+
+- **在页面里接模型。** 点“接入模型”，选 DeepSeek / OpenAI / Ollama / 任意 OpenAI 兼容网关，粘贴 Key，点“测试连接”。不用改 `.env`。Key 只存在当前标签页（sessionStorage）或内存里。
+- **一次有形状的会话。** 每段对话都沿着 现象 → 假设 → 实验 → 结论 走。鸭子用问题推着你往前，但不替你写修复代码。
+- **一个能带走的结果。** 结案后生成 **Debug Receipt / 调试结案卡**：Bug 现象、鸭子问过的问题、根因、用时、表情轨迹。可下载 PNG，也可复制文字。
+
+<img src="docs/receipt.png" width="720" alt="自动生成的调试结案卡" />
 
 ## 这只鸭
 
@@ -29,53 +35,22 @@
 
 完整表情页在 [`/expressions.html`](expressions.html)。
 
-## 它不一样在哪
+## 接入模型
 
-- **产品是那个停顿，不是答案。** 每轮只问一个问题。没有五条 bullet 的诊断，没有直接甩代码。
-- **有人格，但有边界。** 有点冷幽默、嘴有点毒，但不刻薄。系统提示词要的是坐在你旁边的资深工程师，不是强行卖萌的吉祥物。
-- **本地优先。** 静态页面加一个 Node 代理，没有账号、数据库和埋点。消息只去你配置的接口。
-- **没 key 也能用。** 自动进入演示模式，用九个经典调试问题让你先感受节奏。
-- **整个角色都是矢量代码。** 没有图片资源、没有外部字体；八种表情都在 `js/mascot.js` 的几段 SVG path 里。
+打开页面，点 **接入模型**（演示模式的状态胶囊也可以点），然后填：
 
-## 快速开始
+| 服务 | Base URL | 模型 | Key |
+| --- | --- | --- | --- |
+| DeepSeek | `https://api.deepseek.com` | `deepseek-chat` | 必填 |
+| OpenAI | `https://api.openai.com/v1` | `gpt-4o-mini` | 必填 |
+| Ollama | `http://127.0.0.1:11434/v1` | `qwen2.5-coder:7b` | 通常留空 |
+| 自定义 | 任意 OpenAI 兼容地址 | 任意模型 | 视服务而定 |
 
-```bash
-git clone https://github.com/Olivia-y-l/duck-debug.git
-cd duck-debug
-npm start
-# 打开 http://127.0.0.1:4174
-```
+![模型连接弹窗](docs/settings.png)
 
-不需要 `npm install`，因为项目没有依赖。
+“测试连接”会通过本地代理发一个很小的请求，返回模型名和延迟。服务端不会把 Key 写盘；勾选“记住到本次标签页”时，Key 存在 `sessionStorage` 里，关掉标签页就没了。服务只监听 `127.0.0.1`。
 
-### 接上模型
-
-服务端走 OpenAI 兼容的 `POST /chat/completions` 协议。
-
-DeepSeek：
-
-```bash
-# macOS / Linux
-DEEPSEEK_API_KEY=sk-... npm start
-
-# Windows PowerShell
-$env:DEEPSEEK_API_KEY="sk-..."; npm start
-```
-
-OpenAI：
-
-```bash
-OPENAI_API_KEY=sk-... npm start
-```
-
-其他兼容网关（Ollama、vLLM、OpenRouter、公司内网代理）：
-
-```bash
-DUCK_BASE_URL=http://127.0.0.1:11434/v1 \
-DUCK_API_KEY=ollama \
-DUCK_MODEL=qwen2.5-coder:7b \
-npm start
-```
+环境变量仍然可用，适合脚本和 Docker 场景。页面里配置的模型会覆盖当前标签页的环境变量。
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
@@ -86,7 +61,29 @@ npm start
 | `DUCK_MODEL` | `deepseek-chat` / `gpt-4o-mini` | 覆盖模型 |
 | `PORT` | `4174` | 本地端口 |
 
-key 每次请求时从环境变量读取，不落盘，也不会下发到浏览器。
+## 四个阶段
+
+| 阶段 | 含义 | 什么时候前进 |
+| --- | --- | --- |
+| 现象 · symptom | 先说真正发生了什么 | 你的第一条消息 |
+| 假设 · hypothesis | 缩小“哪一块在撒谎” | 鸭子问出第一个问题 |
+| 实验 · experiment | 跑一次验证再回来说 | “试了 / 日志 / 输出 / 还是不行” |
+| 结论 · conclusion | 用一句话说出根因 | “找到了 / 修好了 / works” |
+
+阶段条是启发式的，不是牢笼。它的作用是让进展可见，让“一次只问一个问题”不像是卡住了。
+
+## 快速开始
+
+```bash
+git clone https://github.com/Olivia-y-l/duck-debug.git
+cd duck-debug
+npm start
+# 打开 http://127.0.0.1:4174
+```
+
+不需要 `npm install`，项目没有依赖。
+
+没有 Key、也没有 Ollama？鸭子照样能用：九条固定调试问题轮流出现，每条带自己的表情，可以先感受交互，再决定接不接模型。
 
 ## 工作原理
 
@@ -96,17 +93,21 @@ key 每次请求时从环境变量读取，不落盘，也不会下发到浏览�
    └──── { content } ◀──────────┘
 ```
 
-- `js/persona.js` — 角色设定：八种表情、标签、台词、提示，以及“什么话触发什么脸色”的规则。
+- `js/persona.js` — 角色设定：八种表情、标签、台词，以及“什么话触发什么脸色”的规则。
 - `js/mascot.js` — 全身体和聊天头像的内联 SVG。同一个角色，两种裁切。
-- `js/prompt.js` — 苏格拉底式系统提示词，以及九条带表情的演示问题。
-- `js/app.js` — 对话界面、表情切换、输入状态、演示兜底、45 秒摸鱼计时。
-- `server.js` — 静态文件服务 + API 代理，key 只留在服务端。
+- `js/session.js` — 四阶段状态机和用时格式化。
+- `js/receipt.js` — 900×1200 的 SVG 结案卡（文本转义、自动换行、表情轨迹）。
+- `js/png.js` — 用 canvas 把 SVG 转 PNG，不依赖图片库。
+- `js/prompt.js` — 苏格拉底式系统提示词和九条演示问题。
+- `js/app.js` — 对话界面、模型设置、表情切换、阶段追踪、结案卡生成。
+- `lib/provider.js` — 服务端使用的 provider 解析与 URL 校验。
+- `server.js` — 静态文件、API 代理、连接测试；只绑定 localhost。
 
 系统提示词要求鸭子围绕这些方向追问：能否稳定复现、预期与实际、最近改了什么、完整报错、最小复现，以及“哪一行你只是觉得没问题”。它明确禁止直接给修复代码和罗列问题清单。
 
 ## 演示模式
 
-没有 key 时鸭子照样能用：回复在九个调试问题里循环，每个问题带着自己的表情，顶栏显示“演示模式 · 没配 Key”。截图和十秒钟讲清楚这个点子，都靠它。
+没有 Key 时，顶栏显示“演示模式 · 点这里接入模型”，点开就是同一个连接弹窗。演示回复是固定脚本，但表情、阶段和结案卡都是完整可用的——截图和十秒钟讲清楚这个点子，都靠它。
 
 ## 开发
 
@@ -115,23 +116,15 @@ npm test        # node --test，无开发依赖
 npm start
 ```
 
-17 个测试覆盖提示词约束、文字到表情的映射、八种表情在两种裁切下的 SVG，以及消息组装。
-
-Windows 下截图：
-
-```bash
-msedge --headless=new --disable-gpu --hide-scrollbars \
-  --force-device-scale-factor=1 --window-size=1440,1200 \
-  --virtual-time-budget=5000 --screenshot=docs/screenshot.png \
-  http://127.0.0.1:4174
-```
+36 个测试覆盖提示词约束、文字到表情的映射、八种表情在两种裁切下的 SVG、provider 解析、阶段流转、结案卡的转义与排版规则，以及消息组装。
 
 ## 设计说明
 
 - 暖纸色、淡紫色色块、贴纸感阴影——更像独立杂志，而不是 AI 仪表盘。
 - 眉毛承担了大部分表演。镜片上有一小道裂纹，是角色细节，不是渲染 bug。
+- 整个角色都是矢量内联的；页面里没有图片资源、没有外部字体。
 - `prefers-reduced-motion` 会关掉浮动、气泡弹出和道具摆动。
-- 移动端把鸭子放在对话上方，八个表情自动换行，输入框始终够得着。
+- 移动端把鸭子放在对话上方，八个表情排成 4×2，输入框始终够得着。
 
 ## License
 
