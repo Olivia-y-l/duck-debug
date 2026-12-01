@@ -23,7 +23,7 @@ Most AI coding tools answer before you finish thinking. This one is a desk duck 
 
 <img src="docs/history.png" width="560" alt="Local debugging history" />
 
-## Desktop preview (v0.5)
+## Desktop preview (v0.6)
 
 The desktop app is a project-aware debug companion, not a coding agent. It opens a local folder, keeps per-project conversations, reads a file tree, watches a log file and Git, and runs an always-on-top pet whose crash meter rises with errors and falls when you commit or solve.
 
@@ -36,6 +36,14 @@ cd desktop
 npm install
 npm start
 ```
+
+Build a Windows installer and portable exe:
+
+```bash
+npm run dist
+```
+
+Outputs land in `dist/`: `duck-debug-setup-<version>.exe`, `duck-debug-portable-<version>.exe`, and `win-unpacked/`. The build is unsigned, so SmartScreen may warn. Pushing a `v*` tag runs the Release workflow and attaches both exe files to the GitHub release.
 
 What works: native folder picker, project list, per-project sessions, read-only file tree, file preview, “引用到对话”, create file, log watcher, user-triggered test runner with PASS/FAIL effects, Git mood, crash decay, debug diary, achievements, model settings, tray, and the pet window.
 
@@ -172,13 +180,13 @@ npm start
 
 ## Roadmap
 
-Shipped: browser companion (v0.4) and the desktop project/mood preview (v0.5).
+Shipped: browser companion (v0.4) and the packaged Windows desktop release (v0.6).
 
 Planned, not built yet:
 
 - IDE / terminal auto-capture (logs, test commands and Git are explicit today).
 - Optional read-only AI review; no automatic code edits.
-- Packaged installer and auto-update.
+- Code signing and auto-update.
 - CLI / MCP companion.
 - More pet states and crash-decay tuning.
 

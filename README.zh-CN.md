@@ -23,7 +23,7 @@
 
 <img src="docs/history.png" width="560" alt="本地调试历史" />
 
-## 桌面预览（v0.5）
+## 桌面预览（v0.6）
 
 桌面版是一个项目感知的调试搭子，不是 coding agent：打开本地文件夹、按项目保存对话、只读文件树、监听一个日志文件、盯 Git，还有一个置顶的鸭子窗。报错越多崩溃值越高，提交或修好后下降。
 
@@ -36,6 +36,14 @@ cd desktop
 npm install
 npm start
 ```
+
+打 Windows 安装器和便携版：
+
+```bash
+npm run dist
+```
+
+产物在 `dist/`：`duck-debug-setup-<version>.exe`、`duck-debug-portable-<version>.exe` 和 `win-unpacked/`。构建未签名，Windows SmartScreen 可能提示；推送 `v*` tag 会触发 Release workflow，把两个 exe 挂到 GitHub Release。
 
 已经能用：原生选文件夹、项目列表、项目内多会话、只读文件树、文件预览、“引用到对话”、新建文件、日志监听、手动运行的测试命令（PASS/FAIL 宠物效果）、Git 情绪、崩溃值衰减、调试日记、成就、模型设置、托盘、宠物窗。
 
@@ -172,13 +180,13 @@ npm start
 
 ## Roadmap
 
-已发布：浏览器版（v0.4）和桌面项目/情绪预览（v0.5）。
+已发布：浏览器版（v0.4）和可安装的 Windows 桌面版（v0.6）。
 
 计划中、还没做的：
 
 - IDE / 终端自动捕获（现在日志、测试命令和 Git 是显式操作）。
 - 可选的只读 AI 复盘；不做自动改代码。
-- 安装包和自动更新。
+- 代码签名和自动更新。
 - CLI / MCP 伴生形态。
 - 更多宠物状态和崩溃值衰减调参。
 

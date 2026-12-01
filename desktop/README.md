@@ -14,6 +14,20 @@ npm start
 
 Requirements: Node 20+ and a desktop OS with Electron support. The app starts its own local server on `127.0.0.1:4175` by default — the stable origin is what keeps project conversations and model settings across launches. Override with `DUCK_DESKTOP_PORT` if needed. Project metadata lives under Electron's userData directory.
 
+## Build a Windows installer
+
+```bash
+npm run dist
+```
+
+Outputs in `dist/`:
+
+- `duck-debug-setup-0.6.0.exe` — NSIS installer, per-user, choose install directory, desktop/start-menu shortcuts.
+- `duck-debug-portable-0.6.0.exe` — single portable executable.
+- `win-unpacked/` — unpacked app for debugging.
+
+The build is unsigned, so Windows SmartScreen may warn until you add a code-signing certificate. Build artifacts are gitignored; publish them through a GitHub Release. The `Release` workflow does this automatically when a `v*` tag is pushed.
+
 ## What works
 
 - Native folder picker → project list.

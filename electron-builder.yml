@@ -1,0 +1,44 @@
+appId: io.github.olivia-y-l.duckdebug
+productName: duck-debug
+electronVersion: 45.5.0
+copyright: Copyright © 2026 Olivia-y-l
+directories:
+  output: dist
+  buildResources: build
+files:
+  - package.json
+  - server.js
+  - desktop/main.js
+  - desktop/preload.js
+  - desktop/package.json
+  - desktop/tray.png
+  - lib/**/*.js
+  - js/**/*.js
+  - css/**/*.css
+  - desktop.html
+  - pet.html
+  - icon.svg
+  - LICENSE
+  - "!test/**"
+  - "!docs/**"
+  - "!desktop/node_modules/**"
+  - "!node_modules/**"
+asar: false
+npmRebuild: false
+win:
+  target:
+    - nsis
+    - portable
+  icon: build/icon.png
+  executableName: duck-debug
+nsis:
+  oneClick: false
+  perMachine: false
+  allowElevation: true
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: always
+  createStartMenuShortcut: true
+  shortcutName: duck-debug
+  artifactName: duck-debug-setup-${version}.${ext}
+portable:
+  artifactName: duck-debug-portable-${version}.${ext}
