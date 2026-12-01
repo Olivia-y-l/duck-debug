@@ -23,16 +23,19 @@ Requirements: Node 20+ and a desktop OS with Electron support. The app starts it
 - “引用到对话”: pin one file and send its content as context.
 - Model connection (DeepSeek / OpenAI / Ollama / custom OpenAI-compatible).
 - Log watcher: choose a `.log` / `.txt` file inside the project; new error lines appear in the diary and raise the crash meter.
+- Test runner: run a user-provided command in the project root (default `npm test`), capture stdout/stderr, and turn PASS/FAIL into pet effects and diary events. **This executes a shell command you type; only run commands you trust.**
 - Git mood: polls branch/status/commit; a new commit lowers the crash meter and stamps the diary.
-- Always-on-top pet window with crash meter and face changes.
-- Debug Diary: errors, dirty worktree, commits, created files.
-- Achievements: first error, first fix, first commit, first file, late-night debugging.
+- Always-on-top pet window with crash meter, face changes and effects: `ERROR` shake, `FAIL` board, `PASS` hop, `STAMP` on commit, thinking sway, collapse at 90%+.
+- Tray menu: show workspace, toggle the pet, quit.
+- Crash decay: 1 point per ~30 seconds when nothing new goes wrong.
+- Debug Diary: errors, dirty worktree, test pass/fail, commits, created files.
+- Achievements: first error, first fix, first commit, first file, first test, late-night debugging.
 - Demo “模拟报错” button for showing the state changes without a live log.
 
 ## What it does not do yet
 
-- It does not watch your IDE or terminal automatically. Log watching is explicit: choose a file.
-- It does not run tests or shell commands.
+- It does not watch your IDE or terminal automatically. Log watching and test runs are explicit; auto-capturing IDE diagnostics needs an editor extension.
+- It does not run arbitrary commands on its own; the test command is user-triggered.
 - It does not edit code; “AI Repair” is intentionally not implemented.
 - It has no installer/packaging yet. Run from source.
 - It only reads the project root the user selected; path traversal, `.env` and heavy directories are filtered.

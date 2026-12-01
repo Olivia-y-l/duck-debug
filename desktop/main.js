@@ -1,4 +1,4 @@
-const { app, BrowserWindow, ipcMain, dialog, screen, shell, Menu } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, screen, shell, Menu, Tray, nativeImage } = require('electron');
 const { spawn } = require('node:child_process');
 const { createWriteStream } = require('node:fs');
 const net = require('node:net');
@@ -12,9 +12,10 @@ const DATA_DIR = path.join(app.getPath('userData'), 'data');
 let serverProcess = null;
 let mainWindow = null;
 let petWindow = null;
+let tray = null;
 let port = 0;
 let quitting = false;
-let lastPetMood = { expression: 'skeptical', line: '代码还活着。', crash: 0 };
+let lastPetMood = { expression: 'skeptical', line: '代码还活着。', crash: 0, effect: '', badge: '' };
 
 function findFreePort() {
   return new Promise((resolve, reject) => {
@@ -75,6 +76,43 @@ async function startServer() {
     serverProcess = null;
   });
   await waitForServer();
+}
+
+function createTray() {
+  if (tray) return tray;
+  let image;
+  try {
+    image = nativeImage.createFromPath(path.join(__dirname, 'tray.png')).resize({
+      width: 16,
+      height: 16,
+    });
+  } catch {
+    return null;
+  }
+  tray = new Tray(image);
+  tray.setToolTip('duck-debug');
+  tray.setContextMenu(
+    Menu.buildFromTemplate([
+      {
+        label: '打开工作台',
+        click: () => {
+          mainWindow?.show();
+          mainWindow?.focus();
+        },
+      },
+      {
+        label: '显示 / 隐藏宠物',
+        click: () => togglePet(),
+      },
+      { type: 'separator' },
+      { label: '退出', click: () => app.quit() },
+    ]),
+  );
+  tray.on('click', () => {
+    mainWindow?.show();
+    mainWindow?.focus();
+  });
+  return tray;
 }
 
 function createMainWindow() {
@@ -161,6 +199,7 @@ async function boot() {
   }
   createMainWindow();
   createPetWindow();
+  createTray();
 }
 
 const gotLock = app.requestSingleInstanceLock();
@@ -183,6 +222,8 @@ if (!gotLock) {
 
   app.on('before-quit', () => {
     quitting = true;
+    tray?.destroy();
+    tray = null;
     if (serverProcess) {
       serverProcess.kill();
       serverProcess = null;

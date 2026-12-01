@@ -554,6 +554,29 @@
   line-height: 1.5;
 }
 
+.test-run {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 7px;
+}
+
+.test-run input {
+  flex: 1;
+  min-width: 0;
+  padding: 5px 7px;
+  border: 1px solid var(--line);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9.5px;
+  outline: none;
+}
+
+.test-run input:focus {
+  border-color: var(--purple);
+}
+
 .diary-list {
   flex: 1;
   min-height: 0;

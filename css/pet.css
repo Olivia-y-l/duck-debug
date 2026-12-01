@@ -24,6 +24,96 @@ body {
   background: #fffdf8;
   box-shadow: 5px 5px 0 rgba(38, 35, 47, 0.85);
   -webkit-app-region: drag;
+  transition: transform 0.25s ease;
+}
+
+.pet-card.effect-shake {
+  animation: pet-shake 0.45s ease;
+}
+
+.pet-card.effect-success {
+  animation: pet-hop 0.6s ease;
+}
+
+.pet-card.effect-collapse {
+  transform: rotate(-7deg) translateY(10px);
+}
+
+.pet-card.effect-facepalm {
+  transform: rotate(2deg);
+}
+
+.pet-card.effect-thinking .pet-avatar {
+  animation: pet-think 1.6s ease-in-out infinite;
+}
+
+.pet-badge {
+  position: absolute;
+  top: -12px;
+  right: -10px;
+  z-index: 3;
+  padding: 4px 8px;
+  border: 1.5px solid #26232f;
+  border-radius: 8px;
+  background: #ef6f5e;
+  color: #fff;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  box-shadow: 2px 2px 0 #26232f;
+  transform: rotate(7deg);
+}
+
+.pet-badge.success {
+  background: #4cc9a4;
+}
+
+.pet-badge.stamp {
+  background: #ffd43b;
+  color: #26232f;
+}
+
+@keyframes pet-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-5px) rotate(-1deg);
+  }
+  40% {
+    transform: translateX(5px) rotate(1deg);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes pet-hop {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  35% {
+    transform: translateY(-11px) rotate(-2deg);
+  }
+  65% {
+    transform: translateY(-4px) rotate(2deg);
+  }
+}
+
+@keyframes pet-think {
+  0%,
+  100% {
+    transform: rotate(-2deg);
+  }
+  50% {
+    transform: rotate(2deg) translateY(-2px);
+  }
 }
 
 .pet-bubble {

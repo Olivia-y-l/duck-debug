@@ -53,6 +53,9 @@ const els = {
   pinFileBtn: $('pinFileBtn'),
   fileContent: $('fileContent'),
   watchStatus: $('watchStatus'),
+  testCommand: $('testCommand'),
+  runTestBtn: $('runTestBtn'),
+  testStatus: $('testStatus'),
   diaryList: $('diaryList'),
   awardList: $('awardList'),
   simulateErrorBtn: $('simulateErrorBtn'),
@@ -90,6 +93,7 @@ const state = {
   git: null,
   gitBaseline: false,
   watchPath: null,
+  lastCrashAt: 0,
   provider: loadProvider(),
   env: { ready: false, model: '', base: '' },
   settingsTab: 'deepseek',
@@ -300,6 +304,8 @@ async function selectProject(project) {
   renderProjects();
   renderAwards();
   renderDiary();
+  els.testCommand.value = localStorage.getItem(`duck-debug:desktop:test:${project.id}`) || 'npm test';
+  els.testStatus.textContent = '尚未运行测试。';
   await refreshTree();
   await refreshGit();
 
@@ -404,22 +410,30 @@ function moodFromCrash() {
   return ['sleepy', '鸭子已崩溃。'];
 }
 
-function setPet(expression, line) {
+function setPet(expression, line, effect = '', badge = '') {
   const safe = EXPRESSIONS[expression] ? expression : 'skeptical';
   const text = line || EXPRESSIONS[safe].line;
   els.petLine.textContent = text;
-  window.duckDesktop?.setPetMood({ expression: safe, line: text, crash: state.crash });
+  window.duckDesktop?.setPetMood({
+    expression: safe,
+    line: text,
+    crash: state.crash,
+    effect,
+    badge,
+  });
 }
 
-function setCrash(next, expression, line) {
+function setCrash(next, expression, line, effect = '', badge = '') {
+  const previous = state.crash;
   state.crash = Math.max(0, Math.min(100, next));
+  if (state.crash > previous) state.lastCrashAt = Date.now();
   if (state.session) state.session.crash = state.crash;
   renderCrash();
   persistSession();
-  if (expression) setPet(expression, line);
+  if (expression) setPet(expression, line, effect, badge);
   else {
     const [mood, text] = moodFromCrash();
-    setPet(mood, text);
+    setPet(mood, text, state.crash >= 90 ? 'collapse' : '');
   }
 }
 
@@ -435,6 +449,7 @@ const AWARDS = [
   ['first-fix', '第一次收工', '你把一个 Bug 讲明白了。'],
   ['first-commit', '第一次盖章', '检测到 Git 提交。'],
   ['first-file', '第一次建文件', '你在项目里创建了文件。'],
+  ['first-test', '第一次跑测试', '你在鸭子面前跑了测试命令。'],
   ['night-owl', '深夜调试', '凌晨还在和 Bug 搏斗。'],
 ];
 
@@ -507,16 +522,23 @@ function handleErrorEvent(message) {
   addDiary('error', message);
   unlock('first-error');
   if (new Date().getHours() < 6) unlock('night-owl');
-  setCrash(state.crash + 15, 'concerned', '报错了。先别改。');
+  const next = state.crash + 15;
+  setCrash(
+    next,
+    'concerned',
+    '报错了。先别改。',
+    next >= 90 ? 'collapse' : 'shake',
+    'ERROR',
+  );
 }
 
 function handleCommitEvent(commit) {
   addDiary('commit', `committed ${commit?.hash || ''} ${commit?.subject || ''}`.trim());
   unlock('first-commit');
-  setCrash(state.crash - 25, 'solved', '提交成功，盖个章。');
+  setCrash(state.crash - 25, 'solved', '提交成功，盖个章。', 'stamp', 'STAMP');
   setTimeout(() => {
     const [mood, line] = moodFromCrash();
-    setPet(mood, line);
+    setPet(mood, line, state.crash >= 90 ? 'collapse' : '');
   }, 4000);
 }
 
@@ -627,7 +649,7 @@ async function sendMessage(text) {
   els.input.value = '';
   els.input.style.height = 'auto';
   const firstMood = expressionForUserText(question) || 'thinking';
-  setPet(firstMood, EXPRESSIONS[firstMood].line);
+  setPet(firstMood, EXPRESSIONS[firstMood].line, 'thinking', '...');
   state.session.phase = nextPhase(state.session.phase, { kind: 'user', text: question });
   renderPhase();
   persistSession();
@@ -679,7 +701,7 @@ async function sendMessage(text) {
     state.session.phase = 'conclusion';
     unlock('first-fix');
     if (new Date().getHours() < 6) unlock('night-owl');
-    setCrash(state.crash - 35, 'solved', '收工。');
+    setCrash(state.crash - 35, 'solved', '收工。', 'success', 'PASS');
   } else {
     setPet(expression, EXPRESSIONS[expression]?.line || '');
   }
@@ -726,7 +748,7 @@ async function refreshGit() {
     }
     if (git.dirty && !state.git?.dirty) {
       addDiary('dirty', `${git.changedFiles} 个文件有未提交改动`);
-      setCrash(state.crash + 5, 'deadpan', '你确定这些改动都是必要的？');
+      setCrash(state.crash + 5, 'deadpan', '你确定这些改动都是必要的？', 'facepalm', '');
     }
     state.git = git;
   } catch {
@@ -793,6 +815,47 @@ function simulateError() {
   handleErrorEvent(
     `TypeError: Cannot read properties of undefined (reading 'token') at src/app.ts:42`,
   );
+}
+
+async function runTest() {
+  if (!state.project || els.runTestBtn.disabled) return;
+  const command = els.testCommand.value.trim();
+  if (!command) {
+    els.testStatus.textContent = '先写一个测试命令，比如 npm test。';
+    return;
+  }
+  localStorage.setItem(`duck-debug:desktop:test:${state.project.id}`, command);
+  els.runTestBtn.disabled = true;
+  els.testStatus.textContent = `运行中：${command}`;
+  try {
+    const data = await api(`/api/projects/${state.project.id}/run`, {
+      method: 'POST',
+      body: { command },
+    });
+    const result = data.result;
+    unlock('first-test');
+    const head = result.output ? result.output.split('\n').slice(0, 4).join('\n') : '(no output)';
+    if (result.failed) {
+      addDiary('test-fail', `${command}\nexit ${result.code} · ${head}`);
+      const next = state.crash + 20;
+      setCrash(
+        next,
+        'concerned',
+        '测试挂了，先别改。',
+        next >= 90 ? 'collapse' : 'shake',
+        'FAIL',
+      );
+      els.testStatus.textContent = `FAIL · exit ${result.code} · ${(result.durationMs / 1000).toFixed(1)}s`;
+    } else {
+      addDiary('test-pass', `${command}\nexit 0 · ${head}`);
+      setCrash(state.crash - 20, 'solved', '测试过了。', 'success', 'PASS');
+      els.testStatus.textContent = `PASS · ${(result.durationMs / 1000).toFixed(1)}s`;
+    }
+  } catch (error) {
+    els.testStatus.textContent = `运行失败：${error.message}`;
+  } finally {
+    els.runTestBtn.disabled = false;
+  }
 }
 
 function switchTab(tab) {
@@ -963,6 +1026,13 @@ els.pinFileBtn.addEventListener('click', pinPreview);
 els.clearContextBtn.addEventListener('click', clearPinned);
 els.watchLogBtn.addEventListener('click', watchLog);
 els.simulateErrorBtn.addEventListener('click', simulateError);
+els.runTestBtn.addEventListener('click', runTest);
+els.testCommand.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter') {
+    event.preventDefault();
+    runTest();
+  }
+});
 els.createFileBtn.addEventListener('click', () => {
   if (!state.project) return;
   els.fileNameInput.value = '';
@@ -1014,3 +1084,10 @@ loadProjects().catch((error) => {
   showEmpty();
   setStatus(`本地服务异常：${error.message}`, 'demo');
 });
+
+setInterval(() => {
+  if (!state.project || state.crash <= 0) return;
+  if (Date.now() - state.lastCrashAt > 45_000) {
+    setCrash(state.crash - 1);
+  }
+}, 30_000);

@@ -37,9 +37,9 @@ npm install
 npm start
 ```
 
-What works: native folder picker, project list, per-project sessions, read-only file tree, file preview, “引用到对话”, create file, log watcher, Git mood, debug diary, achievements, model settings, and the pet window.
+What works: native folder picker, project list, per-project sessions, read-only file tree, file preview, “引用到对话”, create file, log watcher, user-triggered test runner with PASS/FAIL effects, Git mood, crash decay, debug diary, achievements, model settings, tray, and the pet window.
 
-What it does not do yet: watch the IDE/terminal automatically, run tests, edit code, or provide an installer. See [desktop/README.md](desktop/README.md).
+What it does not do yet: watch the IDE/terminal automatically, edit code, or provide an installer. The test command runs only when you press Run. See [desktop/README.md](desktop/README.md).
 
 ## The duck
 
@@ -168,7 +168,7 @@ npm test        # node --test, no dev dependencies
 npm start
 ```
 
-60 tests cover prompt invariants, character mapping, all eight SVG expressions in both crops, provider resolution and URL safety, phase transitions and phase instructions, receipt escaping/Markdown/layout rules, localStorage sessions, redaction, hint levels, message assembly, project registry, workspace path safety/tree/file creation, and log tailing.
+63 tests cover prompt invariants, character mapping, all eight SVG expressions in both crops, provider resolution and URL safety, phase transitions and phase instructions, receipt escaping/Markdown/layout rules, localStorage sessions, redaction, hint levels, message assembly, project registry, workspace path safety/tree/file creation, log tailing, and command execution.
 
 ## Roadmap
 
@@ -176,7 +176,7 @@ Shipped: browser companion (v0.4) and the desktop project/mood preview (v0.5).
 
 Planned, not built yet:
 
-- IDE / terminal / test-command integration (currently logs and Git are explicit polls).
+- IDE / terminal auto-capture (logs, test commands and Git are explicit today).
 - Optional read-only AI review; no automatic code edits.
 - Packaged installer and auto-update.
 - CLI / MCP companion.

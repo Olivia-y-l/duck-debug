@@ -14,6 +14,7 @@ import {
   readProjectFile,
 } from './lib/workspace.js';
 import { LogWatcher } from './lib/logwatch.js';
+import { runProjectCommand } from './lib/run.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 4174);
@@ -187,7 +188,7 @@ async function handleProjectApi(req, res, url) {
   }
 
   const match = url.pathname.match(
-    /^\/api\/projects\/([^/]+)(?:\/(tree|file|git|watch|events))?$/,
+    /^\/api\/projects\/([^/]+)(?:\/(tree|file|git|watch|events|run))?$/,
   );
   if (!match) {
     sendJson(res, 404, { error: 'not_found' });
@@ -311,6 +312,26 @@ async function handleProjectApi(req, res, url) {
       lastId: events.at(-1)?.id || after,
       watching: watchers.get(project.id)?.path || null,
     });
+    return;
+  }
+
+  if (action === 'run' && req.method === 'POST') {
+    let payload;
+    try {
+      payload = JSON.parse(await readBody(req));
+    } catch {
+      sendJson(res, 400, { error: 'invalid_json' });
+      return;
+    }
+    const command = typeof payload.command === 'string' ? payload.command.trim() : '';
+    if (!command || command.length > 500) {
+      sendJson(res, 400, { error: 'command_required' });
+      return;
+    }
+    const result = await runProjectCommand(project.root, command, {
+      timeoutMs: Number(payload.timeoutMs) || 120_000,
+    });
+    sendJson(res, 200, { result });
     return;
   }
 

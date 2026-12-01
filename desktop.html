@@ -118,6 +118,11 @@
                 <span>DEBUG DIARY</span>
                 <button id="simulateErrorBtn" class="mini-btn" type="button">模拟报错</button>
               </div>
+              <div class="test-run">
+                <input id="testCommand" type="text" placeholder="npm test" spellcheck="false" />
+                <button id="runTestBtn" class="mini-btn" type="button">运行</button>
+              </div>
+              <p id="testStatus" class="watch-status">尚未运行测试。</p>
               <p id="watchStatus" class="watch-status">未监听日志。点“监听日志”选一个文件。</p>
               <div id="diaryList" class="diary-list"></div>
             </div>
