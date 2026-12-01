@@ -1,11 +1,27 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { mkdirSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { dirname, extname, isAbsolute, join, normalize, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { resolveProvider } from './lib/provider.js';
+import { ProjectStore } from './lib/projects.js';
+import {
+  createProjectFile,
+  gitInfo,
+  listTree,
+  projectLogPath,
+  readProjectFile,
+} from './lib/workspace.js';
+import { LogWatcher } from './lib/logwatch.js';
 
 const root = dirname(fileURLToPath(import.meta.url));
 const port = Number(process.env.PORT || 4174);
+const dataDir = process.env.DUCK_DATA_DIR || join(homedir(), '.duck-debug');
+mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+const projects = new ProjectStore({ file: join(dataDir, 'projects.json') });
+const watchers = new Map();
+const eventLogs = new Map();
 
 const TYPES = {
   '.html': 'text/html; charset=utf-8',
@@ -126,6 +142,181 @@ async function proxyStream(req, res, provider, messages) {
   }
 }
 
+function eventBucket(projectId) {
+  if (!eventLogs.has(projectId)) {
+    eventLogs.set(projectId, { next: 1, items: [] });
+  }
+  return eventLogs.get(projectId);
+}
+
+function pushProjectEvent(projectId, event) {
+  const bucket = eventBucket(projectId);
+  bucket.items.push({ id: bucket.next++, at: Date.now(), ...event });
+  if (bucket.items.length > 200) bucket.items.splice(0, bucket.items.length - 200);
+}
+
+function stopWatcher(projectId) {
+  const current = watchers.get(projectId);
+  if (current) {
+    current.watcher.stop();
+    watchers.delete(projectId);
+  }
+}
+
+async function handleProjectApi(req, res, url) {
+  if (url.pathname === '/api/projects' && req.method === 'GET') {
+    sendJson(res, 200, { projects: projects.list() });
+    return;
+  }
+
+  if (url.pathname === '/api/projects' && req.method === 'POST') {
+    let payload;
+    try {
+      payload = JSON.parse(await readBody(req));
+    } catch {
+      sendJson(res, 400, { error: 'invalid_json' });
+      return;
+    }
+    try {
+      const project = projects.add(payload.root, payload.name);
+      sendJson(res, 200, { project });
+    } catch (error) {
+      sendJson(res, 400, { error: error.message });
+    }
+    return;
+  }
+
+  const match = url.pathname.match(
+    /^\/api\/projects\/([^/]+)(?:\/(tree|file|git|watch|events))?$/,
+  );
+  if (!match) {
+    sendJson(res, 404, { error: 'not_found' });
+    return;
+  }
+
+  const project = projects.get(decodeURIComponent(match[1]));
+  if (!project) {
+    sendJson(res, 404, { error: 'project_not_found' });
+    return;
+  }
+  const action = match[2];
+
+  if (!action && req.method === 'DELETE') {
+    stopWatcher(project.id);
+    projects.remove(project.id);
+    sendJson(res, 200, { ok: true });
+    return;
+  }
+
+  if (!action && req.method === 'GET') {
+    projects.touch(project.id);
+    sendJson(res, 200, { project, events: eventBucket(project.id).items.slice(-50) });
+    return;
+  }
+
+  if (action === 'tree' && req.method === 'GET') {
+    try {
+      const tree = listTree(project.root, { depth: 3, maxFiles: 500 });
+      sendJson(res, 200, { project, tree });
+    } catch (error) {
+      sendJson(res, 500, { error: error.message });
+    }
+    return;
+  }
+
+  if (action === 'file' && req.method === 'GET') {
+    try {
+      const file = readProjectFile(project.root, url.searchParams.get('path') || '');
+      sendJson(res, 200, { file });
+    } catch (error) {
+      const status =
+        error.message === 'file_too_large'
+          ? 413
+          : error.message === 'binary_file'
+            ? 415
+            : 404;
+      sendJson(res, status, { error: error.message });
+    }
+    return;
+  }
+
+  if (action === 'file' && req.method === 'POST') {
+    let payload;
+    try {
+      payload = JSON.parse(await readBody(req));
+    } catch {
+      sendJson(res, 400, { error: 'invalid_json' });
+      return;
+    }
+    try {
+      const file = createProjectFile(project.root, payload.path, payload.content ?? '');
+      pushProjectEvent(project.id, {
+        type: 'file-created',
+        message: file.path,
+      });
+      sendJson(res, 200, { file });
+    } catch (error) {
+      const status = error.message === 'file_exists' ? 409 : 400;
+      sendJson(res, status, { error: error.message });
+    }
+    return;
+  }
+
+  if (action === 'git' && req.method === 'GET') {
+    sendJson(res, 200, { git: gitInfo(project.root) });
+    return;
+  }
+
+  if (action === 'watch' && req.method === 'POST') {
+    let payload;
+    try {
+      payload = JSON.parse(await readBody(req));
+    } catch {
+      sendJson(res, 400, { error: 'invalid_json' });
+      return;
+    }
+    stopWatcher(project.id);
+    if (!payload.logPath) {
+      sendJson(res, 200, { watching: null });
+      return;
+    }
+    const logFile = projectLogPath(project.root, payload.logPath);
+    if (!logFile) {
+      sendJson(res, 400, { error: 'log_must_be_inside_project' });
+      return;
+    }
+    const watcher = new LogWatcher({
+      file: logFile,
+      fromStart: Boolean(payload.fromStart),
+      onEvent: (event) => pushProjectEvent(project.id, event),
+    });
+    watcher.start();
+    watchers.set(project.id, { watcher, path: logFile });
+    sendJson(res, 200, { watching: logFile });
+    return;
+  }
+
+  if (action === 'watch' && req.method === 'DELETE') {
+    stopWatcher(project.id);
+    sendJson(res, 200, { watching: null });
+    return;
+  }
+
+  if (action === 'events' && req.method === 'GET') {
+    const after = Number(url.searchParams.get('after') || 0);
+    const bucket = eventBucket(project.id);
+    const events = bucket.items.filter((event) => event.id > after);
+    sendJson(res, 200, {
+      events,
+      lastId: events.at(-1)?.id || after,
+      watching: watchers.get(project.id)?.path || null,
+    });
+    return;
+  }
+
+  sendJson(res, 405, { error: 'method_not_allowed' });
+}
+
 async function handleChat(req, res) {
   let payload;
   try {
@@ -232,6 +423,11 @@ const server = createServer(async (req, res) => {
 
   if (url.pathname === '/api/test' && req.method === 'POST') {
     await handleTest(req, res);
+    return;
+  }
+
+  if (url.pathname.startsWith('/api/projects')) {
+    await handleProjectApi(req, res, url);
     return;
   }
 

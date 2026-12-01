@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>duck-debug · workspace</title>
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="stylesheet" href="./css/style.css" />
+    <link rel="stylesheet" href="./css/desktop.css" />
+  </head>
+  <body class="desktop-page">
+    <header class="desktop-top">
+      <div class="desktop-brand">
+        <span class="brand-mark" id="brandMark"></span>
+        <div class="brand-copy">
+          <strong>duck-debug</strong>
+          <em>workspace edition</em>
+        </div>
+        <span class="desktop-divider"></span>
+        <span class="desktop-project-name" id="topProjectName">没有打开项目</span>
+      </div>
+      <div class="desktop-actions">
+        <button class="ghost-btn" id="openProjectBtn" type="button">打开项目</button>
+        <button class="ghost-btn" id="settingsBtn" type="button">模型</button>
+        <button class="ghost-btn" id="petToggleBtn" type="button">宠物窗</button>
+        <span class="chip" id="statusChip"><i class="dot"></i>演示模式</span>
+      </div>
+    </header>
+
+    <main class="desktop-shell">
+      <aside class="project-sidebar">
+        <div class="side-heading">
+          <span>PROJECTS</span>
+          <button id="newProjectBtn" class="icon-btn" type="button" title="选择文件夹">＋</button>
+        </div>
+        <div id="projectList" class="project-list"></div>
+
+        <div class="side-heading sessions-heading">
+          <span>SESSIONS</span>
+          <button id="newSessionBtn" class="icon-btn" type="button" title="新对话">＋</button>
+        </div>
+        <div id="sessionList" class="session-list"></div>
+
+        <div class="sidebar-foot">
+          <div class="crash-label"><span>鸭子崩溃值</span><b id="crashValue">0%</b></div>
+          <div class="crash-meter"><i id="crashFill"></i></div>
+          <p id="petLine">代码还活着。</p>
+        </div>
+      </aside>
+
+      <section class="workspace-panel">
+        <header class="workspace-head">
+          <div class="workspace-title">
+            <strong id="workspaceName">未打开项目</strong>
+            <span id="workspacePath">选择一个本地文件夹开始</span>
+          </div>
+          <div class="workspace-actions">
+            <button class="ghost-btn" id="watchLogBtn" type="button" disabled>监听日志</button>
+            <button class="ghost-btn" id="createFileBtn" type="button" disabled>新建文件</button>
+            <button class="ghost-btn" id="newSessionTopBtn" type="button" disabled>新对话</button>
+          </div>
+        </header>
+
+        <div class="workspace-empty" id="workspaceEmpty">
+          <div class="empty-duck" id="emptyDuck"></div>
+          <h1>打开一个本地项目</h1>
+          <p>鸭子会读文件、看日志、盯 Git，但它仍然只问你问题。</p>
+          <button class="primary-btn" id="emptyOpenBtn" type="button">选择文件夹</button>
+        </div>
+
+        <div class="workspace-body" id="workspaceBody" hidden>
+          <section class="desktop-chat">
+            <div class="phase-bar" id="phaseBar" aria-label="调试进度"></div>
+            <div class="messages" id="messages"></div>
+
+            <div class="desktop-tools">
+              <span id="contextChip" class="context-chip" hidden>未引用文件</span>
+              <button class="quick-btn" id="clearContextBtn" type="button" hidden>移除引用</button>
+              <span class="desktop-spacer"></span>
+              <span class="desktop-session-hint" id="sessionHint">新对话</span>
+            </div>
+
+            <form class="composer" id="askForm">
+              <label class="sr-only" for="askInput">描述你的 Bug</label>
+              <textarea id="askInput" rows="1" placeholder="把 Bug 讲给鸭子听…"></textarea>
+              <button id="sendBtn" type="submit">
+                <span>说给鸭听</span>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h14M13 6l6 6-6 6" /></svg>
+              </button>
+            </form>
+            <p class="hint">Enter 发送 · Shift + Enter 换行 · 回答前会引用你选中的文件</p>
+          </section>
+
+          <aside class="inspector">
+            <div class="inspector-tabs" role="tablist">
+              <button type="button" class="inspector-tab active" data-tab="files">文件</button>
+              <button type="button" class="inspector-tab" data-tab="diary">日记</button>
+              <button type="button" class="inspector-tab" data-tab="awards">成就</button>
+            </div>
+
+            <div class="inspector-panel" id="filesPanel">
+              <div class="tree-head">
+                <span id="treeRoot">—</span>
+                <button id="refreshTreeBtn" class="mini-btn" type="button">刷新</button>
+              </div>
+              <div id="fileTree" class="file-tree"></div>
+              <div class="file-preview">
+                <div class="file-preview-head">
+                  <span id="previewPath">选择一个文件</span>
+                  <button id="pinFileBtn" class="mini-btn" type="button" disabled>引用到对话</button>
+                </div>
+                <pre id="fileContent">只读预览。鸭子只会引用你明确选择的文件。</pre>
+              </div>
+            </div>
+
+            <div class="inspector-panel" id="diaryPanel" hidden>
+              <div class="tree-head">
+                <span>DEBUG DIARY</span>
+                <button id="simulateErrorBtn" class="mini-btn" type="button">模拟报错</button>
+              </div>
+              <p id="watchStatus" class="watch-status">未监听日志。点“监听日志”选一个文件。</p>
+              <div id="diaryList" class="diary-list"></div>
+            </div>
+
+            <div class="inspector-panel" id="awardsPanel" hidden>
+              <div class="tree-head"><span>ACHIEVEMENTS</span></div>
+              <div id="awardList" class="award-list"></div>
+            </div>
+          </aside>
+        </div>
+      </section>
+    </main>
+
+    <dialog id="settingsDialog" class="modal settings-modal">
+      <form id="settingsForm" class="modal-card">
+        <header class="modal-head">
+          <div>
+            <span class="kicker"><span class="kicker-dot"></span>MODEL CONNECTION</span>
+            <h2>给鸭子接一个脑子</h2>
+          </div>
+          <button id="settingsClose" class="modal-close" type="button">×</button>
+        </header>
+        <div class="provider-tabs" id="providerTabs"></div>
+        <label class="field"><span>Base URL</span><input id="baseUrlInput" type="url" autocomplete="off" /></label>
+        <label class="field"><span>模型</span><input id="modelInput" type="text" autocomplete="off" /></label>
+        <label class="field"><span>API Key</span><input id="apiKeyInput" type="password" autocomplete="off" /></label>
+        <label class="remember"><input id="rememberKey" type="checkbox" checked />记住到本次标签页</label>
+        <p class="settings-note">Key 只发给本机服务，不写盘。桌面版的服务同样只监听 127.0.0.1。</p>
+        <p id="settingsStatus" class="settings-status"></p>
+        <footer class="modal-actions">
+          <button id="settingsTest" class="ghost-btn" type="button">测试连接</button>
+          <button class="primary-btn" type="submit">保存并使用</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <dialog id="fileDialog" class="modal">
+      <form id="fileForm" class="modal-card">
+        <header class="modal-head">
+          <div>
+            <span class="kicker"><span class="kicker-dot"></span>NEW FILE</span>
+            <h2>在项目里新建文件</h2>
+          </div>
+          <button id="fileClose" class="modal-close" type="button">×</button>
+        </header>
+        <label class="field"><span>相对路径</span><input id="fileNameInput" type="text" placeholder="docs/notes.md" autocomplete="off" /></label>
+        <label class="field"><span>初始内容</span><textarea id="fileBodyInput" rows="7" placeholder="可以留空"></textarea></label>
+        <p id="fileStatus" class="settings-status"></p>
+        <footer class="modal-actions">
+          <button id="fileCancel" class="ghost-btn" type="button">取消</button>
+          <button class="primary-btn" type="submit">创建文件</button>
+        </footer>
+      </form>
+    </dialog>
+
+    <script type="module" src="./js/desktop.js"></script>
+  </body>
+</html>

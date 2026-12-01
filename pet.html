@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>duck-debug pet</title>
+    <link rel="stylesheet" href="./css/pet.css" />
+  </head>
+  <body class="pet-body">
+    <div class="pet-card" id="petCard">
+      <div class="pet-bubble" id="petBubble">代码还活着。</div>
+      <div class="pet-avatar" id="petAvatar"></div>
+      <div class="pet-bar"><i id="petFill"></i></div>
+      <div class="pet-foot">
+        <span id="petCrash">0%</span>
+        <button id="petFocus" type="button">工作台</button>
+        <button id="petHide" type="button" aria-label="隐藏宠物">×</button>
+      </div>
+    </div>
+    <script type="module" src="./js/pet.js"></script>
+  </body>
+</html>

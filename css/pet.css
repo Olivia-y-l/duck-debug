@@ -1,0 +1,121 @@
+html,
+body {
+  margin: 0;
+  background: transparent;
+  overflow: hidden;
+  user-select: none;
+}
+
+.pet-body {
+  width: 260px;
+  height: 300px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+.pet-card {
+  position: relative;
+  width: 230px;
+  padding: 12px 12px 9px;
+  border: 1.5px solid #26232f;
+  border-radius: 22px;
+  background: #fffdf8;
+  box-shadow: 5px 5px 0 rgba(38, 35, 47, 0.85);
+  -webkit-app-region: drag;
+}
+
+.pet-bubble {
+  position: relative;
+  min-height: 32px;
+  padding: 7px 10px;
+  border: 1.5px solid #26232f;
+  border-radius: 11px;
+  background: #ece7ff;
+  color: #26232f;
+  font-size: 11px;
+  line-height: 1.45;
+  text-align: center;
+}
+
+.pet-bubble::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  width: 10px;
+  height: 10px;
+  background: #ece7ff;
+  border-right: 1.5px solid #26232f;
+  border-bottom: 1.5px solid #26232f;
+  transform: translateX(-50%) rotate(45deg);
+}
+
+.pet-avatar {
+  width: 150px;
+  height: 150px;
+  display: grid;
+  place-items: center;
+  margin: 7px auto 5px;
+  overflow: hidden;
+  border-radius: 20px;
+}
+
+.pet-avatar svg {
+  width: 150px;
+  height: 150px;
+  display: block;
+}
+
+.pet-bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 99px;
+  background: #ece2d3;
+}
+
+.pet-bar i {
+  display: block;
+  width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: linear-gradient(90deg, #4cc9a4, #ffd43b, #ef6f5e);
+  transition: width 0.35s ease;
+}
+
+.pet-foot {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 7px;
+  -webkit-app-region: no-drag;
+}
+
+.pet-foot span {
+  margin-right: auto;
+  color: #8b8398;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 9px;
+}
+
+.pet-foot button {
+  border: 1px solid #ded2bf;
+  border-radius: 7px;
+  background: #fff;
+  color: #514b60;
+  font: inherit;
+  font-size: 9px;
+  cursor: pointer;
+  padding: 3px 7px;
+}
+
+.pet-foot button:hover {
+  border-color: #26232f;
+}
+
+#petHide {
+  width: 22px;
+  padding: 3px 0;
+  text-align: center;
+}

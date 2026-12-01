@@ -23,6 +23,24 @@ Most AI coding tools answer before you finish thinking. This one is a desk duck 
 
 <img src="docs/history.png" width="560" alt="Local debugging history" />
 
+## Desktop preview (v0.5)
+
+The desktop app is a project-aware debug companion, not a coding agent. It opens a local folder, keeps per-project conversations, reads a file tree, watches a log file and Git, and runs an always-on-top pet whose crash meter rises with errors and falls when you commit or solve.
+
+![duck-debug desktop workspace](docs/desktop.png)
+
+<img src="docs/pet.png" width="260" alt="The always-on-top pet window" />
+
+```bash
+cd desktop
+npm install
+npm start
+```
+
+What works: native folder picker, project list, per-project sessions, read-only file tree, file preview, “引用到对话”, create file, log watcher, Git mood, debug diary, achievements, model settings, and the pet window.
+
+What it does not do yet: watch the IDE/terminal automatically, run tests, edit code, or provide an installer. See [desktop/README.md](desktop/README.md).
+
 ## The duck
 
 The character is not decoration. It is a state machine:
@@ -150,16 +168,19 @@ npm test        # node --test, no dev dependencies
 npm start
 ```
 
-52 tests cover prompt invariants, character mapping, all eight SVG expressions in both crops, provider resolution and URL safety, phase transitions and phase instructions, receipt escaping/Markdown/layout rules, localStorage sessions, redaction, hint levels, and message assembly.
+60 tests cover prompt invariants, character mapping, all eight SVG expressions in both crops, provider resolution and URL safety, phase transitions and phase instructions, receipt escaping/Markdown/layout rules, localStorage sessions, redaction, hint levels, message assembly, project registry, workspace path safety/tree/file creation, and log tailing.
 
 ## Roadmap
 
-This release is the browser + local-server version. Planned, not built yet:
+Shipped: browser companion (v0.4) and the desktop project/mood preview (v0.5).
 
-- Electron desktop shell with a native folder picker.
-- Projects and per-project conversations.
-- Read-only codebase context: file tree, file read, search, git diff, `path:line` citations.
-- A CLI / MCP companion for terminal agents.
+Planned, not built yet:
+
+- IDE / terminal / test-command integration (currently logs and Git are explicit polls).
+- Optional read-only AI review; no automatic code edits.
+- Packaged installer and auto-update.
+- CLI / MCP companion.
+- More pet states and crash-decay tuning.
 
 The product boundary stays “a read-only, project-aware rubber duck”, not a full coding agent. Issues and counterarguments are welcome.
 

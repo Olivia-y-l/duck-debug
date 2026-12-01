@@ -1,12 +1,14 @@
 {
   "name": "duck-debug",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "private": true,
-  "description": "A rubber duck with opinions: a persistent, four-phase Socratic debugging partner with evidence, hints and shareable receipts.",
+  "description": "A rubber duck with opinions: web debugging companion plus a project-aware desktop pet.",
   "type": "module",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "desktop": "npm --prefix desktop start",
+    "desktop:install": "npm --prefix desktop install"
   },
   "engines": {
     "node": ">=18"
