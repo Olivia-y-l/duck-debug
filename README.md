@@ -1,5 +1,7 @@
 # 🦆 duck-debug
 
+[![CI](https://github.com/Olivia-y-l/duck-debug/actions/workflows/ci.yml/badge.svg)](https://github.com/Olivia-y-l/duck-debug/actions/workflows/ci.yml)
+
 **A rubber duck with opinions — and a paper trail.**
 
 Most AI coding tools answer before you finish thinking. This one is a desk duck with black glasses, a three-feather tuft, orange feet, and a talent for squinting at your assumptions. It runs a four-phase debugging session, asks one short question at a time, and at the end hands you a shareable **debug receipt**.
@@ -149,6 +151,17 @@ npm start
 ```
 
 52 tests cover prompt invariants, character mapping, all eight SVG expressions in both crops, provider resolution and URL safety, phase transitions and phase instructions, receipt escaping/Markdown/layout rules, localStorage sessions, redaction, hint levels, and message assembly.
+
+## Roadmap
+
+This release is the browser + local-server version. Planned, not built yet:
+
+- Electron desktop shell with a native folder picker.
+- Projects and per-project conversations.
+- Read-only codebase context: file tree, file read, search, git diff, `path:line` citations.
+- A CLI / MCP companion for terminal agents.
+
+The product boundary stays “a read-only, project-aware rubber duck”, not a full coding agent. Issues and counterarguments are welcome.
 
 ## Design notes
 

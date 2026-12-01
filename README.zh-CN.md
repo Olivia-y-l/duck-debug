@@ -1,5 +1,7 @@
 # 🦆 duck-debug
 
+[![CI](https://github.com/Olivia-y-l/duck-debug/actions/workflows/ci.yml/badge.svg)](https://github.com/Olivia-y-l/duck-debug/actions/workflows/ci.yml)
+
 **一只有意见的橡皮鸭，还会给你留一张结案卡。**
 
 大多数 AI 编程工具在你还没想完的时候就给了答案。这只鸭子不。它戴黑框眼镜，头顶三根呆毛，脚是橙色的，擅长用眼神质疑你的假设。它把一次调试拆成四个阶段，一次只问一个短问题，最后交给你一张可以发出去的 **调试结案卡**。
@@ -149,6 +151,17 @@ npm start
 ```
 
 52 个测试覆盖提示词约束、文字到表情的映射、八种表情在两种裁切下的 SVG、provider 解析与 URL 安全、阶段流转与阶段指令、结案卡的转义/Markdown/排版规则、localStorage 会话、脱敏、提示层级，以及消息组装。
+
+## Roadmap
+
+这一版是浏览器 + 本地服务的形态。计划中、还没做的：
+
+- Electron 桌面壳 + 原生文件夹选择器。
+- 项目，以及项目内的多会话。
+- 只读代码库上下文：文件树、读取、搜索、git diff、`path:line` 引用。
+- 面向终端 agent 的 CLI / MCP 伴生形态。
+
+产品边界仍然是“只读的、项目感知的调试鸭”，不是全能 coding agent。欢迎开 issue 反驳。
 
 ## 设计说明
 
