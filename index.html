@@ -25,6 +25,7 @@
       </a>
       <nav class="topnav">
         <a class="toplink" href="./expressions.html">8 种表情</a>
+        <button class="toplink as-button keep-mobile" id="historyBtn" type="button">历史</button>
         <button class="toplink as-button" id="settingsBtn" type="button">接入模型</button>
         <button id="statusChip" class="chip chip-button" type="button" title="接入模型"><i class="dot"></i>连接中…</button>
       </nav>
@@ -96,6 +97,17 @@
           <button type="button" data-q="循环停不下来，也不报错，我盯了半小时了">循环停不下来</button>
           <button type="button" data-q="只有别人的电脑能复现，我这好好的">只有别人能复现</button>
           <button type="button" data-q="报错看不懂，先别骂我">报错看不懂</button>
+        </div>
+
+        <div class="quick-actions">
+          <button id="evidenceBtn" class="quick-btn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12.5l-8.5 8.5a6 6 0 0 1-8.5-8.5L12.5 4a4 4 0 0 1 5.7 5.7l-8.5 8.5a2 2 0 0 1-2.8-2.8l7.8-7.8" /></svg>
+            证据 <b id="evidenceCount">0</b>
+          </button>
+          <button id="hintBtn" class="quick-btn" type="button">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18h6M10 22h4M12 2a7 7 0 0 0-4 12.7V17h8v-2.3A7 7 0 0 0 12 2z" /></svg>
+            提示 <b id="hintCount">0/3</b>
+          </button>
         </div>
 
         <form id="askForm" class="composer">
@@ -214,9 +226,69 @@
         <p class="settings-note">把这张卡发出去，比“我修好了”更有说服力。</p>
         <footer class="modal-actions">
           <button id="receiptCopy" class="ghost-btn" type="button">复制文字</button>
+          <button id="receiptMarkdown" class="ghost-btn" type="button">复制 Markdown</button>
           <button id="receiptDownload" class="primary-btn" type="button">下载 PNG</button>
         </footer>
       </div>
+    </dialog>
+
+    <dialog id="historyDialog" class="modal history-modal">
+      <div class="modal-card">
+        <header class="modal-head">
+          <div>
+            <span class="kicker"><span class="kicker-dot"></span>LOCAL HISTORY</span>
+            <h2>调试历史</h2>
+          </div>
+          <button id="historyClose" class="modal-close" type="button" aria-label="关闭">×</button>
+        </header>
+        <p class="settings-note">只存在这台机器的 localStorage 里，最多保留 30 次会话。</p>
+        <div id="historyList" class="history-list"></div>
+        <footer class="modal-actions">
+          <button id="historyNew" class="primary-btn" type="button">开始新调试</button>
+        </footer>
+      </div>
+    </dialog>
+
+    <dialog id="evidenceDialog" class="modal evidence-modal">
+      <div class="modal-card">
+        <header class="modal-head">
+          <div>
+            <span class="kicker"><span class="kicker-dot"></span>EVIDENCE</span>
+            <h2>记录实验证据</h2>
+          </div>
+          <button id="evidenceClose" class="modal-close" type="button" aria-label="关闭">×</button>
+        </header>
+        <p class="settings-note">日志、命令输出或你的观察。发送给模型前会自动遮盖常见密钥。</p>
+        <form id="evidenceForm" class="evidence-form">
+          <select id="evidenceType" aria-label="证据类型">
+            <option value="日志">日志</option>
+            <option value="命令输出">命令输出</option>
+            <option value="观察">观察</option>
+            <option value="其他">其他</option>
+          </select>
+          <textarea id="evidenceText" rows="4" placeholder="粘贴日志或写一句你看到的现象…"></textarea>
+          <button class="primary-btn" type="submit">记录证据</button>
+        </form>
+        <div id="evidenceList" class="evidence-list"></div>
+      </div>
+    </dialog>
+
+    <dialog id="rootDialog" class="modal root-modal">
+      <form id="rootForm" class="modal-card">
+        <header class="modal-head">
+          <div>
+            <span class="kicker"><span class="kicker-dot"></span>ONE SENTENCE</span>
+            <h2>用一句话收尾</h2>
+          </div>
+          <button id="rootClose" class="modal-close" type="button" aria-label="关闭">×</button>
+        </header>
+        <p class="settings-note">结案卡会把这句放在“结论”。不要写“修好了”，写清楚为什么坏。</p>
+        <textarea id="rootInput" class="root-input" rows="3" maxlength="180" placeholder="例如：旧 bundle 被缓存，页面仍在跑上上版的代码。"></textarea>
+        <footer class="modal-actions">
+          <button id="rootSkip" class="ghost-btn" type="button">先跳过</button>
+          <button class="primary-btn" type="submit">保存并生成</button>
+        </footer>
+      </form>
     </dialog>
 
     <script type="module" src="./js/app.js"></script>

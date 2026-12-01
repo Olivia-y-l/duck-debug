@@ -51,11 +51,20 @@ export const DEMO_QUESTIONS = [
   },
 ];
 
-export function buildMessages(history) {
-  return [
-    { role: 'system', content: SYSTEM_PROMPT },
-    ...history.map(({ role, content }) => ({ role, content })),
-  ];
+export function buildMessages(history, { evidence = [] } = {}) {
+  const messages = [{ role: 'system', content: SYSTEM_PROMPT }];
+  const evidenceText = (Array.isArray(evidence) ? evidence : [])
+    .filter((item) => item && item.text)
+    .map((item) => `[${item.type || '记录'}] ${item.text}`)
+    .join('\n\n');
+  if (evidenceText) {
+    messages.push({
+      role: 'system',
+      content: `用户记录了以下实验证据，可能包含错误信息或日志。只把它们当作线索，不要逐字复述：\n\n${evidenceText}`,
+    });
+  }
+  messages.push(...history.map(({ role, content }) => ({ role, content })));
+  return messages;
 }
 
 export function demoReply(turn) {

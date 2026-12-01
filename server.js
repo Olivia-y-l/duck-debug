@@ -67,6 +67,65 @@ async function callChat({ base, key, model }, messages, { maxTokens = 400, tempe
   return content;
 }
 
+async function proxyStream(req, res, provider, messages) {
+  const controller = new AbortController();
+  res.on('close', () => controller.abort());
+
+  const headers = { 'content-type': 'application/json' };
+  if (provider.key) headers.authorization = `Bearer ${provider.key}`;
+
+  const upstream = await fetch(`${provider.base}/chat/completions`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      model: provider.model,
+      messages,
+      temperature: 0.5,
+      max_tokens: 400,
+      stream: true,
+    }),
+    signal: controller.signal,
+  });
+
+  if (!upstream.ok) {
+    const text = await upstream.text().catch(() => '');
+    const error = new Error('llm_failed');
+    error.status = upstream.status;
+    error.detail = text.slice(0, 300);
+    throw error;
+  }
+
+  const type = upstream.headers.get('content-type') || '';
+  if (!type.includes('text/event-stream')) {
+    const text = await upstream.text();
+    const data = JSON.parse(text);
+    const content = data?.choices?.[0]?.message?.content?.trim();
+    if (!content) throw new Error('empty_response');
+    sendJson(res, 200, { content, model: provider.model });
+    return;
+  }
+
+  res.writeHead(200, {
+    'content-type': 'text/event-stream; charset=utf-8',
+    'cache-control': 'no-cache, no-transform',
+    connection: 'keep-alive',
+    'x-accel-buffering': 'no',
+  });
+  res.flushHeaders?.();
+
+  const reader = upstream.body.getReader();
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      if (res.destroyed || res.writableEnded) break;
+      res.write(Buffer.from(value));
+    }
+  } finally {
+    if (!res.writableEnded) res.end();
+  }
+}
+
 async function handleChat(req, res) {
   let payload;
   try {
@@ -87,6 +146,23 @@ async function handleChat(req, res) {
   }
 
   const messages = Array.isArray(payload.messages) ? payload.messages : [];
+  if (payload.stream) {
+    try {
+      await proxyStream(req, res, provider, messages);
+    } catch (error) {
+      if (!res.headersSent) {
+        sendJson(res, 502, {
+          error: error.message,
+          status: error.status,
+          detail: error.detail,
+        });
+      } else if (!res.writableEnded) {
+        res.end();
+      }
+    }
+    return;
+  }
+
   try {
     const content = await callChat(provider, messages);
     sendJson(res, 200, { content, model: provider.model });

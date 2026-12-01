@@ -8,8 +8,12 @@ import {
 import { duckSvg } from './mascot.js';
 import { PROVIDERS, PROVIDER_IDS, providerFromUrl } from './providers.js';
 import { PHASES, createSession, nextPhase, phaseIndex, formatDuration } from './session.js';
-import { buildReceiptSvg, buildReceiptText } from './receipt.js';
+import { buildReceiptSvg, buildReceiptText, buildReceiptMarkdown } from './receipt.js';
 import { svgToPng, downloadDataUrl, downloadSvg } from './png.js';
+import { createSessionId, loadSessions, saveSession, deleteSession } from './storage.js';
+import { redactSecrets } from './redact.js';
+import { MAX_HINTS, hintPrompt, demoHint } from './hints.js';
+import { streamChat } from './stream.js';
 
 const STORAGE_KEY = 'duck-debug:provider';
 
@@ -49,6 +53,27 @@ const els = {
   receiptClose: document.getElementById('receiptClose'),
   receiptDownload: document.getElementById('receiptDownload'),
   receiptCopy: document.getElementById('receiptCopy'),
+  receiptMarkdown: document.getElementById('receiptMarkdown'),
+  historyBtn: document.getElementById('historyBtn'),
+  historyDialog: document.getElementById('historyDialog'),
+  historyList: document.getElementById('historyList'),
+  historyClose: document.getElementById('historyClose'),
+  historyNew: document.getElementById('historyNew'),
+  evidenceBtn: document.getElementById('evidenceBtn'),
+  evidenceCount: document.getElementById('evidenceCount'),
+  evidenceDialog: document.getElementById('evidenceDialog'),
+  evidenceForm: document.getElementById('evidenceForm'),
+  evidenceType: document.getElementById('evidenceType'),
+  evidenceText: document.getElementById('evidenceText'),
+  evidenceList: document.getElementById('evidenceList'),
+  evidenceClose: document.getElementById('evidenceClose'),
+  hintBtn: document.getElementById('hintBtn'),
+  hintCount: document.getElementById('hintCount'),
+  rootDialog: document.getElementById('rootDialog'),
+  rootForm: document.getElementById('rootForm'),
+  rootInput: document.getElementById('rootInput'),
+  rootClose: document.getElementById('rootClose'),
+  rootSkip: document.getElementById('rootSkip'),
 };
 
 function loadSavedProvider() {
@@ -79,17 +104,24 @@ const state = {
   serverUp: false,
   env: { ready: false, base: '', model: '' },
   provider: loadSavedProvider(),
+  sessionId: createSessionId(),
   session: createSession(),
   questions: [],
   expressions: ['skeptical'],
+  evidence: [],
+  hintsUsed: 0,
   bug: '',
   rootCause: '',
+  rootCauseConfirmed: false,
   solved: false,
   finishedAt: null,
   settingsTab: 'deepseek',
   receiptData: null,
   receiptSvg: '',
   phaseNoticeTimer: null,
+  abortController: null,
+  cancelled: false,
+  partialReply: '',
 };
 
 function avatarSvg(expression) {
@@ -259,8 +291,24 @@ function showTyping(expression) {
 
 function setBusy(value) {
   state.busy = value;
-  els.send.disabled = value;
-  els.send.querySelector('span').textContent = value ? '在想…' : '说给鸭听';
+  els.send.classList.toggle('stop', value);
+  els.send.querySelector('span').textContent = value ? '停止' : '说给鸭听';
+  els.send.setAttribute('aria-label', value ? '停止生成' : '发送');
+  updateQuickUI();
+}
+
+function updateStreaming(row, text) {
+  const bubble = row.querySelector('.bubble');
+  if (!bubble) return;
+  bubble.textContent = text;
+  bubble.classList.add('streaming');
+  scrollChat();
+}
+
+function cancelStream() {
+  if (!state.abortController) return;
+  state.cancelled = true;
+  state.abortController.abort();
 }
 
 function resetIdle() {
@@ -299,29 +347,288 @@ function requestProvider() {
   return state.provider;
 }
 
-async function ask(text) {
+function addSystemNote(text) {
+  const row = document.createElement('div');
+  row.className = 'msg system';
+  const note = document.createElement('div');
+  note.className = 'system-note';
+  note.textContent = text;
+  row.appendChild(note);
+  els.chat.appendChild(row);
+  scrollChat();
+}
+
+function snapshot() {
+  return {
+    id: state.sessionId,
+    title: (state.bug || '未命名调试').slice(0, 64),
+    bug: state.bug,
+    phase: state.session.phase,
+    solved: state.solved,
+    rootCause: state.rootCause,
+    rootCauseConfirmed: state.rootCauseConfirmed,
+    startedAt: state.session.startedAt,
+    finishedAt: state.finishedAt,
+    updatedAt: Date.now(),
+    rounds: state.session.questions,
+    messages: state.history.map((message) => ({
+      role: message.role,
+      content: message.content,
+      expression: message.expression || null,
+      hidden: Boolean(message.hidden),
+    })),
+    questions: state.questions,
+    expressions: state.expressions,
+    evidence: state.evidence,
+    hintsUsed: state.hintsUsed,
+  };
+}
+
+function persist() {
+  const hasVisibleUser = state.history.some((message) => message.role === 'user' && !message.hidden);
+  if (!hasVisibleUser && state.evidence.length === 0) return;
+  saveSession(snapshot());
+  if (els.historyDialog.open) renderHistory();
+}
+
+function updateQuickUI() {
+  els.evidenceCount.textContent = String(state.evidence.length);
+  els.hintCount.textContent = `${state.hintsUsed}/${MAX_HINTS}`;
+  els.hintBtn.disabled = state.busy || state.hintsUsed >= MAX_HINTS;
+}
+
+function restoreSession(record) {
+  if (!record) return false;
+  state.sessionId = record.id;
+  state.bug = record.bug || record.title || '';
+  state.rootCause = record.rootCause || '';
+  state.rootCauseConfirmed = Boolean(record.rootCauseConfirmed);
+  state.solved = Boolean(record.solved);
+  state.finishedAt = record.finishedAt || null;
+  state.session = {
+    phase: record.phase || 'symptom',
+    startedAt: record.startedAt || Date.now(),
+    questions: record.rounds ?? record.questions?.length ?? 0,
+  };
+  state.history = (record.messages || [])
+    .filter((message) => message && (message.role === 'user' || message.role === 'assistant'))
+    .map((message) => ({
+      role: message.role,
+      content: message.content,
+      expression: message.expression || null,
+      hidden: Boolean(message.hidden),
+    }));
+  state.questions = Array.isArray(record.questions) ? record.questions : [];
+  state.expressions = Array.isArray(record.expressions) && record.expressions.length
+    ? record.expressions
+    : ['skeptical'];
+  state.evidence = Array.isArray(record.evidence) ? record.evidence : [];
+  state.hintsUsed = Number(record.hintsUsed) || 0;
+  state.turn = state.session.questions;
+
+  els.chat.innerHTML = '';
+  addMessage(
+    'duck',
+    '把 Bug 讲给我听。我不会替你改，但我会一直问，直到你自己想明白。',
+    'skeptical',
+  );
+  const visible = state.history.filter((message) => !message.hidden);
+  if (visible.length === 0) {
+    addWelcomeNote();
+  } else {
+    for (const message of state.history) {
+      if (message.hidden) continue;
+      if (message.role === 'user') addMessage('user', message.content);
+      else addMessage('duck', message.content, message.expression || 'skeptical');
+    }
+    if (state.solved) addReceiptHint();
+  }
+  els.suggestions.hidden = visible.length > 0;
+  const lastExpression = [...state.expressions].reverse().find((id) => EXPRESSIONS[id]) || 'skeptical';
+  setExpression(lastExpression, { pop: false });
+  updateSessionUI();
+  updateQuickUI();
+  return true;
+}
+
+function startNewSession() {
+  if (state.busy) return;
+  state.history = [];
+  state.turn = 0;
+  state.questions = [];
+  state.expressions = ['skeptical'];
+  state.evidence = [];
+  state.hintsUsed = 0;
+  state.bug = '';
+  state.rootCause = '';
+  state.rootCauseConfirmed = false;
+  state.solved = false;
+  state.finishedAt = null;
+  state.sessionId = createSessionId();
+  state.session = createSession();
+  state.receiptData = null;
+  state.receiptSvg = '';
+  els.chat.innerHTML = '';
+  els.input.value = '';
+  els.input.style.height = 'auto';
+  els.suggestions.hidden = false;
+  addMessage(
+    'duck',
+    '把 Bug 讲给我听。我不会替你改，但我会一直问，直到你自己想明白。',
+    'skeptical',
+  );
+  addWelcomeNote();
+  setExpression('skeptical');
+  updateSessionUI();
+  updateQuickUI();
+  els.input.focus();
+  resetIdle();
+}
+
+function renderHistory() {
+  const sessions = loadSessions();
+  els.historyList.innerHTML = '';
+  if (sessions.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'history-empty';
+    empty.textContent = '还没有历史会话。聊一次就会出现在这里。';
+    els.historyList.appendChild(empty);
+    return;
+  }
+
+  for (const session of sessions) {
+    const item = document.createElement('div');
+    item.className = `history-item${session.id === state.sessionId ? ' current' : ''}`;
+
+    const main = document.createElement('button');
+    main.type = 'button';
+    main.className = 'history-main';
+    const title = document.createElement('strong');
+    title.textContent = session.title || '未命名调试';
+    const meta = document.createElement('span');
+    meta.className = 'history-meta';
+    const date = new Date(session.updatedAt || session.startedAt || Date.now());
+    meta.textContent = `${date.toLocaleString('zh-CN', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })} · ${session.rounds || 0} 轮 · ${session.solved ? '已结案' : '进行中'}`;
+    main.append(title, meta);
+    main.addEventListener('click', () => {
+      if (session.id === state.sessionId) {
+        els.historyDialog.close();
+        return;
+      }
+      persist();
+      restoreSession(session);
+      els.historyDialog.close();
+    });
+
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'history-delete';
+    remove.textContent = '×';
+    remove.title = '删除这次会话';
+    remove.addEventListener('click', () => {
+      deleteSession(session.id);
+      if (session.id === state.sessionId) startNewSession();
+      renderHistory();
+    });
+
+    item.append(main, remove);
+    els.historyList.appendChild(item);
+  }
+}
+
+function openHistory() {
+  if (state.busy) return;
+  renderHistory();
+  els.historyDialog.showModal();
+}
+
+function renderEvidenceList() {
+  els.evidenceList.innerHTML = '';
+  if (state.evidence.length === 0) {
+    const empty = document.createElement('p');
+    empty.className = 'history-empty';
+    empty.textContent = '还没有证据。贴一段日志，或者记一句你观察到的现象。';
+    els.evidenceList.appendChild(empty);
+    return;
+  }
+  for (const item of state.evidence) {
+    const card = document.createElement('div');
+    card.className = 'evidence-item';
+    const head = document.createElement('div');
+    head.className = 'evidence-item-head';
+    const label = document.createElement('span');
+    label.textContent = `${item.type || '记录'} · ${new Date(item.createdAt).toLocaleTimeString('zh-CN', { hour: '2-digit', minute: '2-digit' })}`;
+    const remove = document.createElement('button');
+    remove.type = 'button';
+    remove.className = 'evidence-delete';
+    remove.textContent = '删除';
+    remove.addEventListener('click', () => {
+      state.evidence = state.evidence.filter((entry) => entry.id !== item.id);
+      persist();
+      renderEvidenceList();
+      updateQuickUI();
+    });
+    head.append(label, remove);
+    const text = document.createElement('p');
+    text.textContent = item.text;
+    card.append(head, text);
+    els.evidenceList.appendChild(card);
+  }
+}
+
+function openEvidence() {
+  renderEvidenceList();
+  els.evidenceDialog.showModal();
+  setTimeout(() => els.evidenceText.focus(), 40);
+}
+
+function requestHint() {
+  if (state.busy || state.hintsUsed >= MAX_HINTS) return;
+  state.hintsUsed += 1;
+  updateQuickUI();
+  addSystemNote(`提示 ${state.hintsUsed}/${MAX_HINTS} · 鸭子只给方向，不给答案`);
+  ask(hintPrompt(state.hintsUsed), { hidden: true, hintLevel: state.hintsUsed });
+}
+
+function redactForRequest() {
+  let count = 0;
+  const history = state.history.map((message) => {
+    const result = redactSecrets(message.content);
+    count += result.count;
+    return { ...message, content: result.text };
+  });
+  const evidence = state.evidence.map((item) => {
+    const result = redactSecrets(item.text);
+    count += result.count;
+    return { ...item, text: result.text };
+  });
+  return { history, evidence, count };
+}
+
+async function ask(text, { hidden = false, hintLevel = 0 } = {}) {
   if (state.busy) return;
   const question = text.trim();
   if (!question) return;
 
   els.chat.querySelector('.welcome-note')?.remove();
   els.chat.querySelector('.receipt-hint')?.remove();
-  addMessage('user', question);
-  state.history.push({ role: 'user', content: question });
+  if (!hidden) addMessage('user', question);
+  state.history.push({ role: 'user', content: question, hidden });
   els.input.value = '';
   els.input.style.height = 'auto';
   els.suggestions.hidden = true;
 
-  if (!state.bug) {
+  if (!state.bug && !hidden) {
     state.bug = question;
     state.session.startedAt = Date.now();
   }
-  if (state.solved) state.rootCause = question;
+  if (state.solved && !hidden) state.rootCause = question;
 
-  const firstMood = expressionForUserText(question) || 'thinking';
+  const firstMood = hintLevel ? 'thinking' : expressionForUserText(question) || 'thinking';
   if (firstMood === 'solved') {
     state.solved = true;
     state.rootCause = question;
+    state.rootCauseConfirmed = false;
     state.finishedAt = Date.now();
   }
   state.session.phase = nextPhase(state.session.phase, {
@@ -330,42 +637,74 @@ async function ask(text) {
     solved: firstMood === 'solved',
   });
   updateSessionUI();
+  updateQuickUI();
+  persist();
 
   setExpression(firstMood);
   setBusy(true);
   const typing = showTyping(firstMood);
 
-  let reply;
-  let expression;
+  state.abortController = new AbortController();
+  state.cancelled = false;
+  state.partialReply = '';
+
+  let reply = '';
+  let expression = 'thinking';
   try {
     if (!isReady()) throw new Error('demo');
-    const payload = { messages: buildMessages(state.history) };
+    const safe = redactForRequest();
+    const userRedactions = redactSecrets(question).count;
+    if (userRedactions > 0) addSystemNote(`发送前已遮盖 ${userRedactions} 处疑似密钥或密码`);
+    const payload = {
+      messages: buildMessages(safe.history, { evidence: safe.evidence }),
+    };
     if (requestProvider()) payload.provider = requestProvider();
-    const response = await fetch('/api/chat', {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify(payload),
+    reply = await streamChat(payload, state.abortController.signal, (partial) => {
+      state.partialReply = partial;
+      updateStreaming(typing, partial);
     });
-    const data = await response.json();
-    if (!response.ok) throw new Error(data.detail || data.error || 'request failed');
-    reply = data.content;
-    expression = expressionForUserText(question) || expressionForApiReply(reply);
+    if (!reply.trim()) throw new Error('empty_response');
+    expression = hintLevel
+      ? expressionForApiReply(reply)
+      : expressionForUserText(question) || expressionForApiReply(reply);
     applyStatus();
-  } catch {
-    await new Promise((resolve) => setTimeout(resolve, 420));
-    const demo = demoReply(state.turn);
-    state.turn += 1;
-    if (firstMood === 'solved') {
-      reply = '早说嘛。用一句话说说为什么——说不上来，就是还没找到。';
-      expression = 'solved';
+  } catch (error) {
+    const aborted = state.cancelled || error.name === 'AbortError';
+    if (aborted) {
+      reply = state.partialReply ? `${state.partialReply}\n\n（已停止）` : '';
+      expression = 'thinking';
+      if (isReady()) setStatus('已停止生成', 'demo');
     } else {
-      reply = demo.text;
-      expression = firstMood === 'thinking' ? demo.expression : firstMood;
+      await new Promise((resolve) => setTimeout(resolve, 420));
+      if (hintLevel) {
+        const hint = demoHint(hintLevel);
+        reply = hint.text;
+        expression = hint.expression;
+      } else {
+        const demo = demoReply(state.turn);
+        state.turn += 1;
+        if (firstMood === 'solved') {
+          reply = '早说嘛。用一句话说说为什么——说不上来，就是还没找到。';
+          expression = 'solved';
+        } else {
+          reply = demo.text;
+          expression = firstMood === 'thinking' ? demo.expression : firstMood;
+        }
+      }
+      if (isReady()) setStatus('接口失败 · 演示回复', 'demo');
     }
-    if (isReady()) setStatus('接口失败 · 演示回复', 'demo');
   } finally {
     typing.remove();
+    state.abortController = null;
     setBusy(false);
+  }
+
+  if (!reply) {
+    state.cancelled = false;
+    state.partialReply = '';
+    persist();
+    els.input.focus();
+    return;
   }
 
   if (expression === 'solved') {
@@ -374,7 +713,7 @@ async function ask(text) {
     state.finishedAt = state.finishedAt || Date.now();
   }
 
-  state.history.push({ role: 'assistant', content: reply });
+  state.history.push({ role: 'assistant', content: reply, expression });
   state.questions.push(reply);
   state.expressions.push(expression);
   state.session.questions += 1;
@@ -384,7 +723,11 @@ async function ask(text) {
   addMessage('duck', reply, expression);
   setExpression(expression);
   updateSessionUI();
+  updateQuickUI();
   if (state.solved) addReceiptHint();
+  persist();
+  state.cancelled = false;
+  state.partialReply = '';
   els.input.focus();
   resetIdle();
 }
@@ -561,18 +904,44 @@ function currentReceiptData() {
     rootCause: state.rootCause,
     questions: asked.length ? asked : state.questions.slice(0, 4),
     expressions: state.expressions,
+    evidence: state.evidence,
+    hintsUsed: state.hintsUsed,
     durationMs: (state.finishedAt || Date.now()) - state.session.startedAt,
     solved: state.solved,
     date: new Date(),
   };
 }
 
-function openReceipt() {
-  if (state.questions.length === 0) return;
+function buildReceiptNow() {
   state.receiptData = currentReceiptData();
   state.receiptSvg = buildReceiptSvg(state.receiptData);
   els.receiptPreview.innerHTML = state.receiptSvg;
   els.receiptDialog.showModal();
+}
+
+function openReceipt() {
+  if (state.questions.length === 0) return;
+  if (state.solved && !state.rootCauseConfirmed) {
+    const lastUser = [...state.history]
+      .reverse()
+      .find((message) => message.role === 'user' && !message.hidden);
+    els.rootInput.value = state.rootCause || lastUser?.content || '';
+    els.rootDialog.showModal();
+    setTimeout(() => els.rootInput.focus(), 40);
+    return;
+  }
+  buildReceiptNow();
+}
+
+function confirmRootCause() {
+  const text = els.rootInput.value.trim();
+  if (text) {
+    state.rootCause = text;
+    state.rootCauseConfirmed = true;
+    persist();
+  }
+  els.rootDialog.close();
+  buildReceiptNow();
 }
 
 async function downloadReceipt() {
@@ -602,16 +971,36 @@ async function copyReceipt() {
   }
 }
 
+async function copyReceiptMarkdown() {
+  if (!state.receiptData) return;
+  try {
+    await navigator.clipboard.writeText(buildReceiptMarkdown(state.receiptData));
+    els.receiptMarkdown.textContent = '已复制 Markdown';
+    setTimeout(() => (els.receiptMarkdown.textContent = '复制 Markdown'), 1600);
+  } catch {
+    els.receiptMarkdown.textContent = '复制失败';
+    setTimeout(() => (els.receiptMarkdown.textContent = '复制 Markdown'), 1600);
+  }
+}
+
 /* ---------- events ---------- */
 
 els.form.addEventListener('submit', (event) => {
   event.preventDefault();
+  if (state.busy) {
+    cancelStream();
+    return;
+  }
   ask(els.input.value);
 });
 
 els.input.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && !event.shiftKey) {
     event.preventDefault();
+    if (state.busy) {
+      cancelStream();
+      return;
+    }
     ask(els.input.value);
   }
 });
@@ -624,29 +1013,7 @@ els.input.addEventListener('input', () => {
 });
 
 els.reset.addEventListener('click', () => {
-  state.history = [];
-  state.turn = 0;
-  state.questions = [];
-  state.expressions = ['skeptical'];
-  state.bug = '';
-  state.rootCause = '';
-  state.solved = false;
-  state.finishedAt = null;
-  state.session = createSession();
-  state.receiptData = null;
-  state.receiptSvg = '';
-  els.chat.innerHTML = '';
-  els.suggestions.hidden = false;
-  addMessage(
-    'duck',
-    '把 Bug 讲给我听。我不会替你改，但我会一直问，直到你自己想明白。',
-    'skeptical',
-  );
-  addWelcomeNote();
-  setExpression('skeptical');
-  updateSessionUI();
-  els.input.focus();
-  resetIdle();
+  startNewSession();
 });
 
 els.suggestions.addEventListener('click', (event) => {
@@ -668,6 +1035,7 @@ els.phaseBar.addEventListener('click', (event) => {
   if (!step || step.dataset.phase === state.session.phase) return;
   state.session.phase = step.dataset.phase;
   updateSessionUI();
+  persist();
   const phase = PHASES[phaseIndex(state.session.phase)];
   const notice = document.getElementById('phaseNotice');
   if (notice) {
@@ -679,19 +1047,65 @@ els.phaseBar.addEventListener('click', (event) => {
 });
 
 els.settingsBtn.addEventListener('click', openSettings);
-els.status.addEventListener('click', openSettings);els.settingsClose.addEventListener('click', () => els.settingsDialog.close());
+els.status.addEventListener('click', openSettings);
+els.settingsClose.addEventListener('click', () => els.settingsDialog.close());
 els.settingsTest.addEventListener('click', testSettings);
 els.settingsForm.addEventListener('submit', (event) => {
   event.preventDefault();
   saveSettings();
 });
 
+els.historyBtn.addEventListener('click', openHistory);
+els.historyClose.addEventListener('click', () => els.historyDialog.close());
+els.historyNew.addEventListener('click', () => {
+  startNewSession();
+  els.historyDialog.close();
+});
+
+els.evidenceBtn.addEventListener('click', openEvidence);
+els.evidenceClose.addEventListener('click', () => els.evidenceDialog.close());
+els.evidenceForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const text = els.evidenceText.value.trim();
+  if (!text) return;
+  state.evidence.push({
+    id: `e_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+    type: els.evidenceType.value,
+    text,
+    createdAt: Date.now(),
+  });
+  els.evidenceText.value = '';
+  persist();
+  renderEvidenceList();
+  updateQuickUI();
+  addSystemNote(`已记录证据：${els.evidenceType.value}（共 ${state.evidence.length} 条）`);
+});
+
+els.hintBtn.addEventListener('click', requestHint);
+
 els.receiptBtn.addEventListener('click', openReceipt);
 els.receiptClose.addEventListener('click', () => els.receiptDialog.close());
 els.receiptDownload.addEventListener('click', downloadReceipt);
 els.receiptCopy.addEventListener('click', copyReceipt);
+els.receiptMarkdown.addEventListener('click', copyReceiptMarkdown);
 
-for (const dialog of [els.settingsDialog, els.receiptDialog]) {
+els.rootClose.addEventListener('click', () => els.rootDialog.close());
+els.rootSkip.addEventListener('click', () => {
+  els.rootDialog.close();
+  buildReceiptNow();
+});
+els.rootForm.addEventListener('submit', (event) => {
+  event.preventDefault();
+  confirmRootCause();
+});
+
+for (const dialog of [
+  els.settingsDialog,
+  els.receiptDialog,
+  els.historyDialog,
+  els.evidenceDialog,
+  els.rootDialog,
+]) {
   dialog.addEventListener('click', (event) => {
     if (event.target === dialog) dialog.close();
   });
@@ -704,14 +1118,13 @@ for (const dialog of [els.settingsDialog, els.receiptDialog]) {
 els.brandMark.innerHTML = avatarSvg('skeptical');
 buildMoodRow();
 buildPhaseBar();
-setExpression('skeptical', { pop: false });
-addMessage(
-  'duck',
-  '把 Bug 讲给我听。我不会替你改，但我会一直问，直到你自己想明白。',
-  'skeptical',
-);
-addWelcomeNote();
-updateSessionUI();
+
+const latest = loadSessions()[0];
+if (latest && Array.isArray(latest.messages) && latest.messages.length > 0) {
+  restoreSession(latest);
+} else {
+  startNewSession();
+}
 checkHealth();
 resetIdle();
 setInterval(updateSessionUI, 1000);

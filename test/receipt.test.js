@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildReceiptSvg, buildReceiptText } from '../js/receipt.js';
+import { buildReceiptSvg, buildReceiptText, buildReceiptMarkdown } from '../js/receipt.js';
 
 const base = {
   bug: '页面白屏，控制台只有一行红字',
   rootCause: '缓存没清，旧 bundle 还在',
   questions: ['你能稳定复现吗？', '上次能跑是什么时候？', '加一行日志了吗？'],
   expressions: ['skeptical', 'skeptical', 'analyzing', 'solved'],
+  evidence: [{ type: '日志', text: 'GET /app.js 200' }],
   durationMs: 65_000,
   solved: true,
 };
@@ -52,4 +53,14 @@ test('plain-text receipt is copyable', () => {
   assert.match(text, /缓存没清/);
   assert.match(text, /1\. 你能稳定复现吗/);
   assert.match(text, /用时：1:05/);
+});
+
+test('markdown receipt is issue-ready and includes evidence', () => {
+  const markdown = buildReceiptMarkdown({ ...base, hintsUsed: 2 });
+  assert.match(markdown, /^# 🦆 Debug Receipt/);
+  assert.match(markdown, /## 现象/);
+  assert.match(markdown, /## 结论/);
+  assert.match(markdown, /GET \/app\.js 200/);
+  assert.match(markdown, /提示使用：2\/3/);
+  assert.match(markdown, /证据：1 条/);
 });

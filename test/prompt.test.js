@@ -36,6 +36,17 @@ test('buildMessages does not mutate the input', () => {
   assert.equal(history.length, 1);
 });
 
+test('buildMessages injects recorded evidence as context', () => {
+  const messages = buildMessages(
+    [{ role: 'user', content: '看看这个' }],
+    { evidence: [{ type: '日志', text: 'TypeError at line 3' }] },
+  );
+  assert.equal(messages.length, 3);
+  assert.equal(messages[0].role, 'system');
+  assert.match(messages[1].content, /TypeError at line 3/);
+  assert.equal(messages[2].content, '看看这个');
+});
+
 test('demo questions are single questions with a valid expression', () => {
   assert.equal(DEMO_QUESTIONS.length, 9);
   for (const question of DEMO_QUESTIONS) {

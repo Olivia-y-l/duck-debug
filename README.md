@@ -10,9 +10,16 @@ Most AI coding tools answer before you finish thinking. This one is a desk duck 
 
 - **Bring your own model, in the UI.** Click “接入模型”, pick DeepSeek / OpenAI / Ollama / a custom OpenAI-compatible endpoint, paste a key, test the connection. No `.env` editing required. The key stays in the current tab (sessionStorage) or in memory.
 - **A session with a shape.** Every conversation moves through 现象 → 假设 → 实验 → 结论 (symptom → hypothesis → experiment → conclusion). The duck answers with questions, not fixes.
-- **Something to take away.** When you close the loop, generate a **Debug Receipt**: the bug, the questions the duck asked, the root cause, the time, and the duck's mood trail. Download it as PNG or copy it as text.
+- **It remembers.** Sessions are stored locally (up to 30) and the latest one is restored on reload. The history panel reopens or deletes earlier sessions.
+- **Evidence, not vibes.** Record logs, command output or observations. They join the model context and are counted in the receipt.
+- **A three-step hint ladder.** Ask for a hint when stuck: direction → suspect area → one concrete check. None of them writes the fix.
+- **Streaming with a stop button.** Replies stream in; press 停止 to keep the partial answer.
+- **Redaction before sending.** Common API keys, bearer tokens and `password=`-style secrets are masked in the outbound copy. The local transcript keeps the original.
+- **Something to take away.** Close the loop and generate a **Debug Receipt** with the bug, questions, evidence count, root cause, time and mood trail. Download PNG, copy text, or copy issue-ready Markdown.
 
 <img src="docs/receipt.png" width="720" alt="A generated debug receipt" />
+
+<img src="docs/history.png" width="560" alt="Local debugging history" />
 
 ## The duck
 
@@ -72,6 +79,12 @@ Environment variables still work and are useful for scripts or Docker. A key con
 
 The phase bar is heuristic, not a cage. It advances automatically, but you can click any phase to correct it manually. It exists to make progress visible and to keep the “one question at a time” rhythm from feeling like a dead end.
 
+## Evidence and root cause
+
+“实验” is not just a label. Open **证据**, paste a log or a command output, and it becomes part of the model context. Evidence is stored with the session, shown in the evidence drawer, and counted in the receipt.
+
+When the session is solved, the first click on **结案卡** asks you to confirm the root cause in one sentence. That sentence — not the last thing you happened to type — becomes the conclusion on the receipt. Copy the receipt as Markdown to paste into a GitHub issue or a postmortem.
+
 ## Quick start
 
 ```bash
@@ -96,18 +109,29 @@ browser ──POST /api/chat──▶ server.js ──▶ your OpenAI-compatible
 - `js/persona.js` — character bible: eight expressions, labels, lines, and text-to-mood rules.
 - `js/mascot.js` — inline SVG for the full-body scene and the chat avatar. Same character, two crops.
 - `js/session.js` — the four-phase state machine and duration formatting.
-- `js/receipt.js` — the 900×1200 SVG receipt (escaped text, wrapped lines, mood trail).
+- `js/storage.js` — local session history (localStorage, capped at 30).
+- `js/redact.js` — strips common credentials from the outbound copy.
+- `js/hints.js` — the three-level hint ladder.
+- `js/stream.js` — SSE reader for streaming completions.
+- `js/receipt.js` — the 900×1200 SVG receipt, plain text and Markdown exports.
 - `js/png.js` — SVG → PNG via canvas, no image libraries.
-- `js/prompt.js` — the Socratic system prompt and nine demo questions.
-- `js/app.js` — chat UI, model settings, mood switching, phase tracking, receipt generation.
+- `js/prompt.js` — the Socratic system prompt, evidence context and demo questions.
+- `js/app.js` — chat UI, model settings, history, evidence, hints, phases, receipt.
 - `lib/provider.js` — provider resolution and URL validation, used by the server.
-- `server.js` — static files, API proxy, connection test; binds to localhost.
+- `server.js` — static files, streaming and non-streaming proxies, connection test; binds to localhost.
 
 The system prompt asks the duck to probe reproducibility, expected vs. actual behavior, recent changes, the full error, the minimal reproduction, and the line you only *think* is fine. It forbids fix dumps and question lists.
 
 ## Demo mode
 
-No key? The header says “演示模式 · 点这里接入模型”. Clicking it opens the same connection dialog. Demo replies follow a fixed script, but expressions, phases, and the receipt still work end-to-end — useful for screenshots and for showing the idea in ten seconds.
+No key? The header says “演示模式 · 点这里接入模型”. Clicking it opens the same connection dialog. Demo replies follow a fixed script, but history, evidence, hints, phases and the receipt still work — useful for screenshots and for showing the idea in ten seconds.
+
+## Local data
+
+- Sessions: `localStorage['duck-debug:sessions:v1']`, capped at 30.
+- Model settings: `sessionStorage['duck-debug:provider']` if you tick remember; otherwise memory only.
+- The server never writes keys or transcripts to disk.
+- Secrets in outgoing messages/evidence are masked; the local transcript and history keep the original text.
 
 ## Development
 
@@ -116,7 +140,7 @@ npm test        # node --test, no dev dependencies
 npm start
 ```
 
-36 tests cover prompt invariants, character mapping, all eight SVG expressions in both crops, provider resolution, phase transitions, receipt escaping/layout rules, and message assembly.
+50 tests cover prompt invariants, character mapping, all eight SVG expressions in both crops, provider resolution and URL safety, phase transitions, receipt escaping/Markdown/layout rules, localStorage sessions, redaction, hint levels, and message assembly.
 
 ## Design notes
 

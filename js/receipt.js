@@ -1,6 +1,7 @@
 import { EXPRESSIONS } from './persona.js';
 import { duckSvg } from './mascot.js';
 import { formatDuration } from './session.js';
+import { MAX_HINTS } from './hints.js';
 
 const C = {
   paper: '#fbf6ec',
@@ -60,12 +61,12 @@ function textLines(lines, x, y, { size = 21, lineHeight = 30, fill = C.ink, weig
     .join('');
 }
 
-function statBox(x, label, value) {
+function statBox(x, label, value, width = 236) {
   return `
     <g>
-      <rect x="${x}" y="258" width="236" height="92" rx="16" fill="${C.yellowSoft}" stroke="${C.line}" stroke-width="1.5"/>
-      <text x="${x + 18}" y="283" font-family="${MONO}" font-size="10" font-weight="700" letter-spacing="1.4" fill="${C.muted}">${label}</text>
-      <text x="${x + 18}" y="330" font-family="${SANS}" font-size="34" font-weight="800" fill="${C.ink}">${escapeXml(value)}</text>
+      <rect x="${x}" y="258" width="${width}" height="92" rx="16" fill="${C.yellowSoft}" stroke="${C.line}" stroke-width="1.5"/>
+      <text x="${x + 16}" y="283" font-family="${MONO}" font-size="9.5" font-weight="700" letter-spacing="1.2" fill="${C.muted}">${label}</text>
+      <text x="${x + 16}" y="330" font-family="${SANS}" font-size="32" font-weight="800" fill="${C.ink}">${escapeXml(value)}</text>
     </g>`;
 }
 
@@ -78,6 +79,7 @@ export function buildReceiptSvg({
   rootCause = '',
   questions = [],
   expressions = [],
+  evidence = [],
   durationMs = 0,
   solved = false,
   date = new Date(),
@@ -127,9 +129,10 @@ export function buildReceiptSvg({
     <rect x="644" y="44" width="200" height="200" rx="32" fill="${C.lilac}" transform="rotate(4 744 144)"/>
     ${avatar}
 
-    ${statBox(66, 'QUESTIONS / 问题', String(questions.length))}
-    ${statBox(332, 'TIME / 用时', formatDuration(durationMs))}
-    ${statBox(598, 'FACES / 表情', String(trail.length))}
+    ${statBox(66, 'QUESTIONS / 问题', String(questions.length), 180)}
+    ${statBox(258, 'TIME / 用时', formatDuration(durationMs), 180)}
+    ${statBox(450, 'FACES / 表情', String(trail.length), 180)}
+    ${statBox(642, 'EVIDENCE / 证据', String(evidence.length), 180)}
 
     <text x="66" y="404" font-family="${MONO}" font-size="11" font-weight="700" letter-spacing="1.8" fill="${C.muted}">01 / 现象</text>
     <rect x="66" y="422" width="768" height="138" rx="16" fill="#fff8e8" stroke="${C.line}" stroke-width="1.5"/>
@@ -175,5 +178,50 @@ export function buildReceiptText({
     '',
     '把 Bug 讲给鸭子听。想清楚，再动手。',
   ];
+  return lines.join('\n');
+}
+
+export function buildReceiptMarkdown({
+  bug = '',
+  rootCause = '',
+  questions = [],
+  expressions = [],
+  evidence = [],
+  hintsUsed = 0,
+  durationMs = 0,
+  solved = false,
+  date = new Date(),
+} = {}) {
+  const trail = dedupeTrail(expressions).map((id) => EXPRESSIONS[id].label);
+  const lines = [
+    '# 🦆 Debug Receipt',
+    '',
+    `> ${solved ? '已结案' : '进行中'} · ${date.toLocaleDateString('zh-CN')} · ${formatDuration(durationMs)}`,
+    '',
+    '## 现象',
+    '',
+    bug || '还没有 Bug。',
+    '',
+    '## 鸭子问过的问题',
+    '',
+    ...(questions.length ? questions.map((q, i) => `${i + 1}. ${q}`) : ['还没开始问。']),
+    '',
+    '## 结论',
+    '',
+    solved ? rootCause || '找到了，但还没说出原因。' : '还没结案。',
+    '',
+    '## 调试信息',
+    '',
+    `- 表情轨迹：${trail.join(' → ')}`,
+    `- 提示使用：${hintsUsed}/${MAX_HINTS}`,
+    `- 证据：${evidence.length} 条`,
+  ];
+  if (evidence.length) {
+    lines.push('', '### 证据摘要', '');
+    for (const item of evidence.slice(0, 4)) {
+      lines.push(`- **${item.type || '记录'}**：${String(item.text || '').replace(/\s+/g, ' ').slice(0, 160)}`);
+    }
+  }
+  lines.push('', '---', '', '把 Bug 讲给鸭子听。想清楚，再动手。', '');
   return lines.join('\n');
 }

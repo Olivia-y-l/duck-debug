@@ -1,8 +1,8 @@
 {
   "name": "duck-debug",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
-  "description": "A rubber duck with opinions: a four-phase Socratic debugging partner that ends with a shareable debug receipt.",
+  "description": "A rubber duck with opinions: a persistent, four-phase Socratic debugging partner with evidence, hints and shareable receipts.",
   "type": "module",
   "scripts": {
     "start": "node server.js",
