@@ -1,11 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SYSTEM_PROMPT, buildMessages, DEMO_QUESTIONS, demoReply } from '../js/prompt.js';
+import {
+  SYSTEM_PROMPT,
+  DEMO_QUESTIONS,
+  buildMessages,
+  demoReply,
+  expressionForApiReply,
+} from '../js/prompt.js';
+import { EXPRESSIONS } from '../js/persona.js';
 
-test('system prompt keeps the duck Socratic', () => {
+test('system prompt keeps the duck Socratic and opinionated', () => {
+  assert.match(SYSTEM_PROMPT, /黑框眼镜/);
   assert.match(SYSTEM_PROMPT, /每次只问一个问题/);
   assert.match(SYSTEM_PROMPT, /不要直接给修复代码/);
-  assert.ok(SYSTEM_PROMPT.length > 80);
+  assert.match(SYSTEM_PROMPT, /嘴有一点毒/);
+  assert.ok(SYSTEM_PROMPT.length > 120);
 });
 
 test('buildMessages prepends the system prompt and keeps order', () => {
@@ -27,11 +36,12 @@ test('buildMessages does not mutate the input', () => {
   assert.equal(history.length, 1);
 });
 
-test('demo questions are single questions, not lists', () => {
-  assert.ok(DEMO_QUESTIONS.length >= 6);
+test('demo questions are single questions with a valid expression', () => {
+  assert.equal(DEMO_QUESTIONS.length, 9);
   for (const question of DEMO_QUESTIONS) {
-    assert.ok(question.length > 8);
-    assert.ok(!question.includes('\n'));
+    assert.ok(question.text.length > 10);
+    assert.ok(!question.text.includes('\n'));
+    assert.ok(EXPRESSIONS[question.expression], `unknown expression ${question.expression}`);
   }
 });
 
@@ -40,4 +50,12 @@ test('demoReply cycles and never throws on odd turns', () => {
   assert.equal(demoReply(DEMO_QUESTIONS.length), DEMO_QUESTIONS[0]);
   assert.equal(demoReply(-5), DEMO_QUESTIONS[0]);
   assert.equal(demoReply(2), DEMO_QUESTIONS[2]);
+});
+
+test('API replies map to a matching face', () => {
+  assert.equal(expressionForApiReply('找到了？用一句话说说为什么。'), 'solved');
+  assert.equal(expressionForApiReply('把完整日志贴出来。'), 'analyzing');
+  assert.equal(expressionForApiReply('你确定这个变量真的是你以为的值吗？'), 'skeptical');
+  assert.equal(expressionForApiReply('别急，先看看环境。'), 'concerned');
+  assert.equal(expressionForApiReply('继续说。'), 'thinking');
 });

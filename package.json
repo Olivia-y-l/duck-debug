@@ -1,8 +1,8 @@
 {
   "name": "duck-debug",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "A rubber duck that asks you the right questions. Socratic debugging partner, local-first.",
+  "description": "A rubber duck with opinions. A local-first Socratic debugging partner that asks instead of answering.",
   "type": "module",
   "scripts": {
     "start": "node server.js",

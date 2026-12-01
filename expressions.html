@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>8 种表情 · duck-debug</title>
+    <meta name="description" content="一只会翻白眼的调试鸭：怀疑、思考、有思路、收工、别急、看日志、听着呢、摸鱼。" />
+    <meta name="theme-color" content="#fbf6ec" />
+    <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+    <link rel="stylesheet" href="./css/style.css" />
+  </head>
+  <body class="expressions-page">
+    <div class="page-grain" aria-hidden="true"></div>
+
+    <header class="topbar">
+      <a class="brand" href="./" aria-label="duck-debug 首页">
+        <span class="brand-mark" id="brandMark"></span>
+        <span class="brand-copy">
+          <strong>duck-debug</strong>
+          <em>一只会翻白眼的调试鸭</em>
+        </span>
+      </a>
+      <nav class="topnav">
+        <a class="toplink" href="./">回到对话</a>
+        <span class="chip"><i class="dot"></i>8 expressions</span>
+      </nav>
+    </header>
+
+    <section class="expressions-hero">
+      <p class="kicker"><span class="kicker-dot"></span>THE DUCK HAS RANGE</p>
+      <h1>
+        8 种表情，<br />
+        陪你一起 Debug。
+      </h1>
+      <p class="lede">
+        它不是一只永远微笑的吉祥物。它会怀疑、会走神、会在你删掉最后一行日志的时候翻白眼。以下表情会随着对话自动切换，也可以点着玩。
+      </p>
+    </section>
+
+    <main class="expressions-grid" id="expressionsGrid" aria-label="鸭子的表情"></main>
+
+    <section class="expressions-cta">
+      <p>把 Bug 讲给这只鸭子听，看看它今天什么脸色。</p>
+      <a href="./">回到对话 →</a>
+    </section>
+
+    <footer class="foot">
+      <span>本地运行 · 零依赖 · 不存数据库</span>
+      <span class="foot-links">
+        <a href="./">duck-debug</a>
+        <span>API Key 只从环境变量读取</span>
+      </span>
+    </footer>
+
+    <script type="module">
+      import { EXPRESSIONS, EXPRESSION_IDS } from './js/persona.js';
+      import { duckSvg } from './js/mascot.js';
+
+      document.getElementById('brandMark').innerHTML = duckSvg('skeptical', { variant: 'avatar' });
+
+      const grid = document.getElementById('expressionsGrid');
+      for (const id of EXPRESSION_IDS) {
+        const meta = EXPRESSIONS[id];
+        const card = document.createElement('article');
+        card.className = 'expression-card';
+        card.innerHTML = `
+          <div class="expression-tile">${duckSvg(id, { variant: 'avatar' })}</div>
+          <div class="expression-body">
+            <span class="expression-tag">${meta.tag}</span>
+            <h3>${meta.label}</h3>
+            <p class="expression-line">“${meta.line}”</p>
+            <p class="expression-hint">${meta.hint}</p>
+          </div>`;
+        grid.appendChild(card);
+      }
+    </script>
+  </body>
+</html>
