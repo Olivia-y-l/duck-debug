@@ -43,7 +43,7 @@ Build a Windows installer and portable exe:
 npm run dist
 ```
 
-Outputs land in `dist/`: `duck-debug-setup-<version>.exe`, `duck-debug-portable-<version>.exe`, and `win-unpacked/`. The build is unsigned, so SmartScreen may warn. Pushing a `v*` tag runs the Release workflow and attaches both exe files to the GitHub release.
+Outputs land in `dist/`: `duck-debug-setup-<version>.exe`, `duck-debug-portable-<version>.exe`, and `win-unpacked/`. The build is unsigned, so SmartScreen may warn. On Windows, `build-windows.bat` does the install and build in one step. Upload the two exe files to a GitHub Release manually; the cloud packaging workflow was removed because the GitHub runner's Electron/NSIS download hung and produced red Xs.
 
 What works: native folder picker, project list, per-project sessions, read-only file tree, file preview, “引用到对话”, create file, log watcher, user-triggered test runner with PASS/FAIL effects, Git mood, crash decay, debug diary, achievements, model settings, tray, and the pet window.
 

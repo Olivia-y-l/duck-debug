@@ -43,7 +43,7 @@ npm start
 npm run dist
 ```
 
-产物在 `dist/`：`duck-debug-setup-<version>.exe`、`duck-debug-portable-<version>.exe` 和 `win-unpacked/`。构建未签名，Windows SmartScreen 可能提示；推送 `v*` tag 会触发 Release workflow，把两个 exe 挂到 GitHub Release。
+产物在 `dist/`：`duck-debug-setup-<version>.exe`、`duck-debug-portable-<version>.exe` 和 `win-unpacked/`。构建未签名，Windows SmartScreen 可能提示。Windows 上双击 `build-windows.bat` 就会自动安装依赖并打包。两个 exe 需要手动上传到 GitHub Release；云端打包 workflow 已移除，因为 GitHub runner 下载 Electron/NSIS 会卡住并产生红叉。
 
 已经能用：原生选文件夹、项目列表、项目内多会话、只读文件树、文件预览、“引用到对话”、新建文件、日志监听、手动运行的测试命令（PASS/FAIL 宠物效果）、Git 情绪、崩溃值衰减、调试日记、成就、模型设置、托盘、宠物窗。
 
