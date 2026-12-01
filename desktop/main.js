@@ -28,6 +28,16 @@ function findFreePort() {
   });
 }
 
+function portAvailable(value) {
+  return new Promise((resolve) => {
+    const probe = net.createServer();
+    probe.unref();
+    probe.once('error', () => resolve(false));
+    probe.once('listening', () => probe.close(() => resolve(true)));
+    probe.listen(value, '127.0.0.1');
+  });
+}
+
 function waitForServer(attempts = 80) {
   return new Promise((resolve, reject) => {
     const tick = (left) => {
@@ -43,7 +53,10 @@ function waitForServer(attempts = 80) {
 }
 
 async function startServer() {
-  port = await findFreePort();
+  // A stable origin keeps localStorage (sessions, model setting) between
+  // launches. Fall back to a random port only if 4175 is occupied.
+  const preferred = Number(process.env.DUCK_DESKTOP_PORT || 4175);
+  port = (await portAvailable(preferred)) ? preferred : await findFreePort();
   const logFile = path.join(app.getPath('userData'), 'server.log');
   const log = createWriteStream(logFile, { flags: 'a' });
   serverProcess = spawn(process.execPath, [SERVER], {

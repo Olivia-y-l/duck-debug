@@ -12,7 +12,7 @@ npm install
 npm start
 ```
 
-Requirements: Node 20+ and a desktop OS with Electron support. The app starts its own local server on a random port and stores project metadata under Electron's userData directory.
+Requirements: Node 20+ and a desktop OS with Electron support. The app starts its own local server on `127.0.0.1:4175` by default — the stable origin is what keeps project conversations and model settings across launches. Override with `DUCK_DESKTOP_PORT` if needed. Project metadata lives under Electron's userData directory.
 
 ## What works
 
